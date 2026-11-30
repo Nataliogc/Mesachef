@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.5`
-- **Última Actualización:** 25/11/2026
+- **Versión:** `v10.7.6`
+- **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.6] - 30/11/2026
+- **Módulos:** Salones (js/salones.js, salones.html), Restaurante (restaurante.html), PayGold (js/paygold-service.js, js/paygold-session.js)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold Cumbria: Nº de reserva fijo en salones (EVT-xxxxxx → pedido xxxxxxMESA01) y sesión autorizada para enviar enlaces de pago
 
 ### [v10.7.5] - 25/11/2026
 - **Salones:** los picnics de Nexus Groups (recogida en recepción, `recogidaRecepcion: true`) no ocupan salón en el cuadrante ni disparan el aviso CRÍTICO; salen en los informes diario y semanal como "🧺 Recepción".
