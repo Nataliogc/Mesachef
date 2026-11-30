@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.15`
+- **Versión:** `v10.7.16`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.16] - 30/11/2026
+- **Módulos:** restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante: estado visible del cobro PayGold en la ficha
 
 ### [v10.7.15] - 30/11/2026
 - **Módulos:** PayGold (js/paygold-service.js), Restaurante, Salones, Grandes Eventos (js/ge-paygold.js)

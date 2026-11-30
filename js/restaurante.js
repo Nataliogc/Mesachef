@@ -1,3 +1,39 @@
+
+// [PAYGOLD] Estado visible del cobro en la ficha de la reserva
+const PAYGOLD_STATE_UI = {
+  pendiente: ['Sin enlace', 'bg-slate-50 border-slate-200 text-slate-600'],
+  enlace_enviado: ['⏳ Enlace enviado · pendiente de pago', 'bg-amber-50 border-amber-300 text-amber-800'],
+  fianza_cobrada: ['✅ Fianza cobrada', 'bg-emerald-50 border-emerald-300 text-emerald-800'],
+  garantizado: ['✅ Fianza cobrada', 'bg-emerald-50 border-emerald-300 text-emerald-800'],
+  pago_parcial: ['✅ Pago parcial recibido', 'bg-emerald-50 border-emerald-300 text-emerald-800'],
+  pagado: ['✅ Pagado', 'bg-emerald-50 border-emerald-300 text-emerald-800'],
+  rechazado: ['❌ Pago denegado por el banco', 'bg-red-50 border-red-300 text-red-700'],
+  caducado: ['⌛ Enlace caducado', 'bg-slate-50 border-slate-300 text-slate-600'],
+  incidencia: ['⚠️ Incidencia en el pago', 'bg-red-50 border-red-300 text-red-700']
+};
+function paygoldEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderPaygoldInfoRte(data) {
+  const box = document.getElementById('paygoldInfoRte');
+  if (!box) return;
+  const d = data || {};
+  const st = d.paygoldStatus || 'pendiente';
+  const sent = d.paygoldLastSent || null;
+  const res = d.paygoldLastResult || null;
+  if (st === 'pendiente' && !sent && !res && !d.paygoldLink) { box.className = 'hidden'; box.innerHTML = ''; return; }
+  const ui = PAYGOLD_STATE_UI[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
+  const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); } catch (e) { return ''; } };
+  const parts = [`<strong>${paygoldEsc(ui[0])}</strong>`];
+  if (sent) parts.push(`Enviado ${paygoldEsc(fmt(sent.sentAt))} · Pedido <span class="font-mono">${paygoldEsc(sent.order)}</span> · ${Number(sent.amount || 0).toFixed(2)} €`);
+  if (res && res.order) parts.push(`Respuesta banco ${paygoldEsc(fmt(res.updatedAt))} · Pedido <span class="font-mono">${paygoldEsc(res.order)}</span>${res.amount ? ' · ' + Number(res.amount).toFixed(2) + ' €' : ''}${res.description ? ' · ' + paygoldEsc(res.description) : ''}`);
+  const cobrado = Number(d.fianzaPagada || 0);
+  if (cobrado > 0) parts.push(`Total cobrado: <strong>${cobrado.toFixed(2)} €</strong>`);
+  if (d.paygoldLink) parts.push(`<button type="button" id="btnCopyPaygoldLinkRte" class="underline font-bold">Copiar enlace</button>`);
+  box.className = 'mb-2 px-2 py-1.5 rounded-lg border text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 ' + ui[1];
+  box.innerHTML = parts.join('<span class="opacity-40">|</span>');
+  const btn = document.getElementById('btnCopyPaygoldLinkRte');
+  if (btn) btn.onclick = () => navigator.clipboard.writeText(d.paygoldLink).then(() => { btn.textContent = '✓ Copiado'; setTimeout(() => btn.textContent = 'Copiar enlace', 1500); });
+}
+window.renderPaygoldInfoRte = renderPaygoldInfoRte;
 // js/restaurante.js - v7 (Fixed & Clean)
 
 (function () {
@@ -557,6 +593,21 @@
           if (elRef) elRef.value = ref;
           if (elAmount && res.amount) elAmount.value = res.amount;
           if (elStatus) elStatus.value = "enlace_enviado";
+          // Guardar al instante en la reserva (1 lectura + 1 escritura) sin pisar un pago ya recibido
+          const docId = document.getElementById("campoId")?.value || "";
+          const lastSent = { order: res.orderId || "", amount: Number(res.amount || 0), sentAt: new Date().toISOString() };
+          if (docId && typeof db !== "undefined") {
+            const ref_ = db.collection("reservas_restaurante").doc(docId);
+            ref_.get().then(snap => {
+              const cur = snap.exists ? snap.data() : {};
+              const paid = ["pagado", "fianza_cobrada", "pago_parcial", "garantizado"].includes(cur.paygoldStatus);
+              const upd = { paygoldLink: res.paymentUrl, paygoldLastSent: lastSent };
+              if (!paid) upd.paygoldStatus = "enlace_enviado";
+              return ref_.update(upd).then(() => renderPaygoldInfoRte(Object.assign({}, cur, upd)));
+            }).catch(err => console.warn("[PayGold] No se pudo guardar el estado del enlace", err));
+          } else {
+            renderPaygoldInfoRte({ paygoldStatus: "enlace_enviado", paygoldLink: res.paymentUrl, paygoldLastSent: lastSent });
+          }
         }
       });
     });
@@ -2107,6 +2158,7 @@
       if (elCardExpiry) elCardExpiry.value = data.cardExpiry || "";
       const elCardBrand = document.getElementById("campoCardBrand");
       if (elCardBrand) elCardBrand.value = data.cardBrand || "Visa";
+      renderPaygoldInfoRte(data);
       document.getElementById("campoNombre").value = data.nombre || data.cliente || "";
       document.getElementById("campoTelefono").value = data.telefono || "";
       document.getElementById("campoHora").value = data.hora || "";
@@ -2181,6 +2233,7 @@
       if (headerMetadata) headerMetadata.classList.add("hidden");
 
       // Reset PayGold for new booking
+      renderPaygoldInfoRte(null);
       const elPayRef = document.getElementById("campoPaygoldRef");
       if (elPayRef) elPayRef.value = "RES-" + Date.now().toString().slice(-6);
       const elPayAmount = document.getElementById("campoPaygoldAmount");

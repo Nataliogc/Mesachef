@@ -54,6 +54,7 @@
         const raw = localStorage.getItem(STORAGE_KEY) || "Guadiana";
         return (raw.toLowerCase().includes("cumbria")) ? "Cumbria" : "Guadiana";
     }
+    window._salonesGetActiveHotel = getActiveHotel; // usado por los listeners PayGold (fuera de este bloque)
 
     function updateHeaderHotelDisplay(currentHotel) {
         const hotel = currentHotel || getActiveHotel();
@@ -1117,6 +1118,7 @@
 
     // --- FORM LOGIC ---
     let currentBookingId = null;
+    Object.defineProperty(window, '_salonesBookingId', { get: () => currentBookingId, configurable: true });
 
     window.openBooking = function (salonName, dateStr, existing = null, defaultJornada = 'todo') {
         const currentHotel = getActiveHotel();
@@ -2863,12 +2865,12 @@
     document.addEventListener("DOMContentLoaded", function () {
         // GENERAR ENLACE REDSYS CUMBRIA (1 CLIC EN SALONES)
         document.getElementById("btnGenerarPaygoldRedsysSalones")?.addEventListener("click", function () {
-            const currentHotel = getActiveHotel();
+            const currentHotel = window._salonesGetActiveHotel();
             const cliente = document.getElementById("evt-nombre")?.value.trim() || "Cliente";
             const phone = document.getElementById("evt-telefono")?.value.trim() || "";
             const email = document.getElementById("evt-email")?.value.trim() || "";
             // El servidor comprueba el importe contra el evento guardado: hay que guardarlo antes
-            if (typeof currentBookingId !== "undefined" && !currentBookingId) {
+            if (!window._salonesBookingId) {
                 alert("Guarda el evento antes de generar el enlace de pago.");
                 return;
             }
@@ -2883,7 +2885,7 @@
                 customerMobile: phone,
                 customerEmail: email,
                 referenceId: ref,
-                reservationDocId: (typeof currentBookingId !== "undefined" && currentBookingId) ? String(currentBookingId) : "",
+                reservationDocId: window._salonesBookingId ? String(window._salonesBookingId) : "",
                 amount: senalVal || totalVal,
                 total: totalVal || senalVal,
                 onSuccess: function (res) {
@@ -2956,7 +2958,7 @@
                 return;
             }
 
-            const hotelKey = getActiveHotel();
+            const hotelKey = window._salonesGetActiveHotel();
             const hotelName = hotelKey === "Guadiana" ? "Sercotel Guadiana" : "Cumbria Spa&Hotel";
             const cliente = nameInput ? nameInput.value.trim() : "Cliente";
             const ref = refInput ? refInput.value.trim() : "";
