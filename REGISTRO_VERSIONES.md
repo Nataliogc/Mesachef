@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.16`
+- **Versión:** `v10.7.17`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.17] - 30/11/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: arreglo Generar Enlace Redsys, salón sin cargo y pax salón/servicios
 
 ### [v10.7.16] - 30/11/2026
 - **Módulos:** restaurante

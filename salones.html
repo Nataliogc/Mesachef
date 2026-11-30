@@ -141,7 +141,7 @@
                         <div class="flex flex-col leading-none">
                             <h1 class="text-slate-800 font-bold text-lg tracking-tight">MesaChef</h1>
                             <span
-                                class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.16</span>
+                                class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.17</span>
                         </div>
                     </div>
 
@@ -433,18 +433,18 @@
                                 </select>
                             </div>
                             <div class="col-span-4">
-                                <label class="text-[10px] uppercase font-bold text-gray-500">Montaje</label>
+                                <label class="text-[10px] uppercase font-bold text-gray-500" title="Cómo se monta el salón">Montaje salón</label>
                                 <input type="text" id="evt-montaje" list="montaje-options"
                                     class="w-full text-xs border-gray-200 rounded h-9">
                                 <datalist id="montaje-options"></datalist>
                             </div>
                             <div class="col-span-2">
-                                <label class="text-[10px] uppercase font-bold text-gray-500">Pax Adultos</label>
+                                <label class="text-[10px] uppercase font-bold text-gray-500" title="Personas para las que se monta el salón. Los comensales de cada servicio se ponen en la columna Pax de la línea.">Pax salón adultos</label>
                                 <input type="number" id="evt-pax-a" placeholder="0" oninput="syncPaxFromHeaderToLines()"
                                     class="w-full text-xs border-gray-200 rounded h-9 text-center">
                             </div>
                             <div class="col-span-2">
-                                <label class="text-[10px] uppercase font-bold text-gray-500">Pax Niños</label>
+                                <label class="text-[10px] uppercase font-bold text-gray-500" title="Niños para los que se monta el salón">Pax salón niños</label>
                                 <input type="number" id="evt-pax-n" placeholder="0" oninput="syncPaxFromHeaderToLines()"
                                     class="w-full text-xs border-gray-200 rounded h-9 text-center">
                             </div>
@@ -470,7 +470,7 @@
                                             <th class="p-1 w-24">Fecha</th>
                                             <th class="p-1 w-20 text-center">Hora</th>
                                             <th class="p-1 text-left">Concepto</th>
-                                            <th class="p-1 w-14 text-center">Uds</th>
+                                            <th class="p-1 w-14 text-center" title="Comensales o unidades de cada servicio">Pax/Uds</th>
                                             <th class="p-1 w-24 text-right col-price">Pre</th>
                                             <th class="p-1 w-28 text-right col-total">Tot</th>
                                             <th class="p-1 w-6"></th>
@@ -576,7 +576,7 @@
     <script src="js/paygold-service.js?v=10.7.15"></script>
     <script src="js/paygold-session.js?v=10.7.15"></script>
     <script src="js/printNotes.js?v=10.7.5"></script>
-    <script src="js/salones.js?v=10.7.15"></script>
+    <script src="js/salones.js?v=10.7.17"></script>
 </body>
 
 </html>

@@ -888,18 +888,25 @@
             pagoBadge = `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 leading-none" title="Servicio de pago">💰 PAGO</span>`;
         }
 
+        // Salón sin cargo (campo guardado o, en eventos antiguos, línea de alquiler a 0 €)
+        const isRteCard = typeof isRestauranteStyle === 'function' && isRestauranteStyle(res.salon || '');
+        const rentalRows = Array.isArray(res.servicios) ? res.servicios.filter(s => s && /^alquiler sal/i.test(String(s.concepto || '').trim())) : [];
+        const salonSinCargo = !isIncluido && !isRteCard && (res.detalles?.salonSinCargo === true
+            || (res.detalles?.salonSinCargo === undefined && rentalRows.length > 0 && rentalRows.every(s => !Number(s.precio))));
+        const sinCargoBadge = salonSinCargo ? `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300 leading-none" title="El alquiler del salón no se cobra">🏛 SIN CARGO</span>` : '';
+
         const timeStr = res.detalles?.hora ? `<span class="opacity-75">${res.detalles.hora}</span>` : '';
         const paxTotal = (res.detalles?.pax_adultos || 0) + (res.detalles?.pax_ninos || 0);
-        const paxStr = paxTotal > 0 ? `<span class="text-[11px] bg-white/60 px-1 rounded ml-1 font-bold text-slate-700" title="Pax Montaje: ${paxTotal}">👤${paxTotal}</span>` : '';
+        const paxStr = paxTotal > 0 ? `<span class="text-[11px] bg-white/60 px-1 rounded ml-1 font-bold text-slate-700" title="Personas del montaje del salón: ${paxTotal}">🏛${paxTotal}</span>` : '';
 
         const montajeName = res.detalles?.montaje || '-';
-        const montajeStr = paxTotal > 0 ? `${montajeName} (${paxTotal} pax)` : montajeName;
+        const montajeStr = paxTotal > 0 ? `${montajeName} · ${paxTotal} pers.` : montajeName;
 
         // Breakdown of Services for Planning (safe guard for non-array / null items)
         const cateringServices = Array.isArray(res.servicios) ? res.servicios.filter(s => {
             if (!s) return false;
             const c = (typeof s === 'string' ? s : (s.concepto || "")).toLowerCase();
-            return !c.includes("alquiler");
+            return c.trim() !== "" && !c.includes("alquiler");
         }) : [];
 
         const getServiceIcon = (concept) => {
@@ -917,6 +924,7 @@
             const remaining = cateringServices.length - displayServices.length;
             servicesHtml = `
             <div class="mt-1 pt-1 border-t border-slate-300/40 flex flex-col gap-0.5 text-[10px] leading-tight">
+                <div class="text-[8.5px] font-bold uppercase tracking-wide text-slate-500">Servicios (comensales)</div>
                 ${displayServices.map(s => {
                     const concepto = typeof s === 'string' ? s : (s.concepto || 'Servicio');
                     const uds = typeof s === 'object' && s && s.uds !== undefined ? s.uds : 1;
@@ -960,14 +968,15 @@
                      <div class="flex items-center gap-1">
                          <span class="text-[10px] font-extrabold uppercase tracking-tight leading-none px-1 py-0.5 rounded ${jClass}">${jText}</span>
                          ${pagoBadge}
+                         ${sinCargoBadge}
                      </div>
                      <div class="flex items-center space-x-1 shrink-0">
                         ${timeStr}
                         ${paxStr}
                     </div>
                 </div>
-                <div class="mt-0.5 text-[11px] truncate opacity-90" title="Montaje: ${montajeStr}">
-                    <b class="opacity-70">Montaje:</b> ${montajeStr}
+                <div class="mt-0.5 text-[11px] truncate opacity-90" title="Montaje del salón: ${montajeStr}">
+                    <b class="opacity-70">🏛 Salón:</b> ${montajeStr}
                 </div>
             </div>
 
@@ -1973,7 +1982,13 @@
             // Update row total
             const rowTotal = row.querySelector(".row-total");
             if (rowTotal) {
-                rowTotal.innerText = window.MesaChef.formatEuroValue(sub) + " €";
+                const conc = (row.querySelector(".row-concept") || row.querySelector("input[type='text']"))?.value || "";
+                const isRental = /^alquiler sal/i.test(conc.trim());
+                if (isRental && sub === 0) {
+                    rowTotal.innerHTML = '<span class="text-emerald-700 font-bold">Sin cargo</span>';
+                } else {
+                    rowTotal.innerText = window.MesaChef.formatEuroValue(sub) + " €";
+                }
             }
             total += sub;
         });
@@ -2304,6 +2319,7 @@
             const uds = udsInput ? (parseFloat(udsInput.value) || 0) : 0;
             const precio = priceInput ? window.MesaChef.parseEuroInput(priceInput.value) : 0;
             const total = uds * precio;
+            if (!String(concepto).trim() && !precio) return; // línea vacía: no se guarda
 
             visibleServicios.push({
                 fecha,
@@ -2314,6 +2330,13 @@
                 total
             });
         });
+
+        // Salón sin cargo: hay línea de alquiler a 0 € (no aplica a restaurante ni a paquetes incluidos)
+        {
+            const rentals = visibleServicios.filter(x => /^alquiler sal/i.test(String(x.concepto || "").trim()));
+            payload.detalles.salonSinCargo = !payload.detalles.incluido && !isRestauranteStyle(payload.salon)
+                && (rentals.length === 0 || rentals.every(x => !x.precio));
+        }
 
         // MERGE: Keep invisible services from other dates, replace visible ones
         const baseViewDate = oldViewDate || oldEventDate;
