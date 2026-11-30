@@ -81,6 +81,8 @@
                 amountEuros: amount,
                 referenceId: refId,
                 groupId: refId,
+                // Identificador interno de la ficha: el pago se aplica a esa ficha exacta
+                reservationDocId: params.reservationDocId || '',
                 concept: params.concept || `Reserva MesaChef ${refId} - ${params.customerName || ''}`.trim(),
                 customerName: params.customerName || '',
                 customerMobile: params.customerMobile || '',
@@ -387,6 +389,7 @@
                         hotel: hotelKey,
                         amount: finalAmount,
                         referenceId: refId,
+                        reservationDocId: config.reservationDocId || '',
                         concept: `Reserva ${refId} - ${clientName}`,
                         customerName: clientName,
                         customerMobile: mobile,

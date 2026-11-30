@@ -13,13 +13,37 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.11`
+- **Versión:** `v10.7.15`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.15] - 30/11/2026
+- **Módulos:** PayGold (js/paygold-service.js), Restaurante, Salones, Grandes Eventos (js/ge-paygold.js)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: cada enlace va ligado a la ficha exacta (reserva, evento o participante); en Grandes Eventos el pago va al participante y no se confunde con el código del evento
+
+### [v10.7.14] - 30/11/2026
+- **Módulos:** Grandes Eventos (grandes-eventos.html, js/grandes-eventos-bundled.js, js/ge-event-docs.js)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Grandes Eventos: cada evento tiene sus propios documentos (manual, menú PDF, texto WhatsApp); los botones solo salen si el evento los tiene
+
+### [v10.7.13] - 30/11/2026
+- **Módulos:** Grandes Eventos (js/grandes-eventos-bundled.js, grandes-eventos.html)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Grandes Eventos: sección de pago PayGold también en Cumbria
+
+### [v10.7.12] - 30/11/2026
+- **Módulos:** Grandes Eventos (grandes-eventos.html, js/ge-paygold.js)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Grandes Eventos: participantes nuevos con el sistema PayGold nuevo (botón Generar enlace Redsys, Cumbria y Guadiana); los ya creados con enlace antiguo no cambian
 
 ### [v10.7.11] - 30/11/2026
 - **Módulos:** Restaurante (js/restaurante.js)

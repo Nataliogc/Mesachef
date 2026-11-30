@@ -1059,6 +1059,16 @@
 
         // Setup Modal Enviar Menú WhatsApp
         $('btnSendMenuWhatsApp')?.addEventListener('click', () => {
+            // Cada evento tiene su propio menú y texto (js/ge-event-docs.js)
+            if (typeof window.geEventMenuMessage === 'function') {
+                const custom = window.geEventMenuMessage(state.currentEvent);
+                if (custom) {
+                    if ($('txtMenuWaMessage')) $('txtMenuWaMessage').value = custom;
+                    if ($('inputMenuWaPhone')) $('inputMenuWaPhone').value = '';
+                    $('modalSendMenuWhatsApp')?.classList.remove('hidden');
+                    return;
+                }
+            }
             const baseUrl = window.location.href.split('?')[0].replace(/[^/]*$/, '');
             const menuUrl = baseUrl + 'docs/Menu_Fin_de_Ano_Guadiana_2026.pdf';
             const evtName = state.currentEvent?.nombre || 'Cena Fin de Año 2026';
@@ -1217,6 +1227,8 @@
             $('inputCapacity').value = event.capacidad || 0;
             $('inputPriceAdult').value = event.precioAdulto || 0;
             $('inputPriceChild').value = event.precioNino || 0;
+            // Documentos propios de este evento (manual, menú PDF, texto WhatsApp): ver js/ge-event-docs.js
+            if (typeof window.geApplyEventDocs === 'function') window.geApplyEventDocs(event, eventId);
 
             // Update status badge and toggle button based on event status
             const status = event.estado || 'abierto';
@@ -1590,11 +1602,10 @@
         renderModalPayments();
         recalcModalFinancials();
         // Toggle Guadiana Paygold Section vs Servicio Incluido Notice
-        const isGuadianaModal = (state.hotelInfo.id || getActiveHotel()) === 'Guadiana';
-        const isIncluded = $('pServicioIncluido')?.checked || false;
+                const isIncluded = $('pServicioIncluido')?.checked || false;
         const secGuadiana = $('sectionGuadianaPaygold');
         const noticeIncluded = $('noticeServicioIncluido');
-        if (secGuadiana) secGuadiana.style.display = (isGuadianaModal && !isIncluded) ? 'block' : 'none';
+        if (secGuadiana) secGuadiana.style.display = !isIncluded ? 'block' : 'none'; // PayGold en Cumbria y Guadiana
         if (noticeIncluded) noticeIncluded.style.display = isIncluded ? 'block' : 'none';
         updateChargeAlertBadge();
         updatePaygoldStatusStyle();
@@ -1620,10 +1631,9 @@
         $('pPendingCalc').value = Math.max(0, total - paid).toFixed(2);
 
         // Toggle Guadiana Paygold Section vs Servicio Incluido Notice
-        const isGuadianaModal = (state.hotelInfo.id || getActiveHotel()) === 'Guadiana';
-        const secGuadiana = $('sectionGuadianaPaygold');
+                const secGuadiana = $('sectionGuadianaPaygold');
         const noticeIncluded = $('noticeServicioIncluido');
-        if (secGuadiana) secGuadiana.style.display = (isGuadianaModal && !isServiceIncluded) ? 'block' : 'none';
+        if (secGuadiana) secGuadiana.style.display = !isServiceIncluded ? 'block' : 'none'; // PayGold en Cumbria y Guadiana
         if (noticeIncluded) noticeIncluded.style.display = isServiceIncluded ? 'block' : 'none';
     }
 

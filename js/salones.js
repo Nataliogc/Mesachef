@@ -2883,6 +2883,7 @@
                 customerMobile: phone,
                 customerEmail: email,
                 referenceId: ref,
+                reservationDocId: (typeof currentBookingId !== "undefined" && currentBookingId) ? String(currentBookingId) : "",
                 amount: senalVal || totalVal,
                 total: totalVal || senalVal,
                 onSuccess: function (res) {

@@ -544,6 +544,7 @@
         customerName: name,
         customerMobile: phone,
         referenceId: ref,
+        reservationDocId: document.getElementById("campoId")?.value || "",
         amount: fianzaVal || totalVal,
         total: totalVal || fianzaVal,
         onSuccess: (res) => {

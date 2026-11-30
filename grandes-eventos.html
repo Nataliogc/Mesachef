@@ -239,7 +239,7 @@
             <img src="Img/logo_mesa_chef.png" class="h-8 w-auto object-contain drop-shadow-sm" alt="MesaChef">
             <div class="flex flex-col leading-none">
               <h1 class="text-slate-800 font-bold text-lg tracking-tight">MesaChef</h1>
-              <span class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.11</span>
+              <span class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.15</span>
             </div>
           </a>
           <div class="h-6 w-px bg-slate-200"></div>
@@ -351,17 +351,17 @@
             </div>
 
             <!-- Botón Enlace al Manual de Recepción -->
-            <a href="manual-recepcion-paygold.html" target="_blank" id="btnLinkManualPaygold"
+            <a href="#" target="_blank" rel="noopener" id="btnLinkManualPaygold" style="display:none"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300 rounded-lg text-xs font-bold transition shadow-sm"
               title="Abrir Manual de Recepción PayGold con imágenes">
-              <span>📖 Manual Recepción PayGold</span>
+              <span>📖 Manual del evento</span>
               <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
               </svg>
             </a>
           
             <!-- Botón Ver Menú Fin de Año en HTML -->
-            <a href="docs/Menu_Fin_de_Ano_Guadiana_2026.pdf" target="_blank" id="btnLinkMenuFinAno"
+            <a href="#" target="_blank" rel="noopener" id="btnLinkMenuFinAno" style="display:none"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-300 rounded-lg text-xs font-bold transition shadow-sm"
               title="Abrir Menú Oficial Fin de Año 2026 en PDF">
               <span>📄 Menú Fin de Año (PDF)</span>
@@ -371,7 +371,7 @@
             </a>
 
             <!-- Botón Enviar Menú por WhatsApp -->
-            <button type="button" id="btnSendMenuWhatsApp"
+            <button type="button" id="btnSendMenuWhatsApp" style="display:none"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer border-none"
               title="Enviar el enlace del Menú de Fin de Año por WhatsApp a clientes">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 fill-current" viewBox="0 0 16 16">
@@ -797,8 +797,8 @@
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #bbf7d0; padding-bottom:8px;">
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span style="font-size:18px;">🏦</span>
-                  <strong style="font-size:13px; color:#14532d;">Garantía y Pago PayGold (Eurocaja Rural)</strong>
-                  <span style="font-size:11px; background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:4px; font-weight:800; border:1px solid #86efac;">168355840-001</span>
+                  <strong id="geHdrTitle" style="font-size:13px; color:#14532d;">Garantía y Pago PayGold (Eurocaja Rural)</strong>
+                  <span id="geHdrFuc" style="font-size:11px; background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:4px; font-weight:800; border:1px solid #86efac;">168355840-001</span>
                 </div>
                 <span style="font-size:11px; color:#15803d; font-weight:700; display:flex; align-items:center; gap:4px;">
                   🛡️ PCI-DSS Seguro
@@ -865,14 +865,14 @@
               <!-- Enlace de Pago PayGold (OBLIGATORIO) -->
               <div class="form-group" style="margin-bottom:10px;">
                 <label class="form-label" style="font-size:11px; color:#166534; margin-bottom:3px; font-weight:800; display:flex; justify-content:space-between;">
-                  <span>Enlace PayGold generado en Eurocaja</span>
+                  <span id="geLinkLabel">Enlace PayGold generado en Eurocaja</span>
                   <span style="color:#dc2626; font-size:10px; font-weight:800;">(Obligatorio para WhatsApp)</span>
                 </label>
                 <input type="url" id="pPaygoldLink" class="form-input text-xs font-mono font-medium" placeholder="https://sis.redsys.es/sis/p2f?t=..." style="background:#ffffff; height:36px; font-size:12px; border:2px solid #86efac;">
               </div>
 
-              <!-- Barra de ayuda para rellenar Eurocaja rápidamente -->
-              <div style="background:#ecfdf5; border:1px dashed #6ee7b7; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <!-- Barra de ayuda para rellenar Eurocaja rápidamente (solo participantes del sistema antiguo) -->
+              <div id="geLegacyHelpers" style="background:#ecfdf5; border:1px dashed #6ee7b7; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <span style="font-size:11px; color:#065f46; font-weight:800;">⚡ Para Eurocaja:</span>
                 <div style="display:flex; gap:8px;">
                   <button type="button" id="btnCopyPaygoldAmount" style="background:#ffffff; border:1px solid #a7f3d0; border-radius:6px; padding:4px 10px; font-size:11px; color:#047857; cursor:pointer; font-weight:700;">💰 Copiar Importe</button>
@@ -880,8 +880,8 @@
                 </div>
               </div>
 
-              <!-- URL Notificación Online (Webhook para avisar a MesaChef) -->
-              <div style="background:#ffffff; border:1px solid #86efac; border-radius:8px; padding:8px 12px; margin-bottom:10px;">
+              <!-- URL Notificación Online (solo participantes del sistema antiguo) -->
+              <div id="geLegacyWebhook" style="background:#ffffff; border:1px solid #86efac; border-radius:8px; padding:8px 12px; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:11px; font-weight:800; color:#14532d; display:flex; align-items:center; gap:5px;">
                     <span>📡</span> URL Notificación Online (Pegar en Eurocaja TPV para auto-notificar cobro):
@@ -897,7 +897,7 @@
 
               <!-- Acciones: Enlace a Eurocaja y Boton WhatsApp -->
               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; padding-top:8px; border-top:1px solid #bbf7d0;">
-                <a href="https://canales.redsys.es/portal" target="_blank" rel="noopener noreferrer" 
+                <a id="geLegacyTpvLink" href="https://canales.redsys.es/portal" target="_blank" rel="noopener noreferrer" 
                    class="text-xs font-bold text-emerald-800 hover:text-emerald-950 flex items-center gap-1.5" style="text-decoration:none; font-size:12px;">
                   <span>🌐 Abrir TPV Eurocaja Rural</span>
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -905,6 +905,9 @@
                   </svg>
                 </a>
 
+                <button type="button" id="btnGenerarPaygoldGE" style="display:none; background:#f59e0b; color:#ffffff; border:none; font-weight:800; font-size:13px; padding:8px 18px; border-radius:8px; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,.12);">
+                  ⚡ Generar enlace Redsys
+                </button>
                 <button type="button" id="btnSendWhatsAppPaygold" class="btn-action" 
                         style="background:#25D366; color:#ffffff; border:none; font-weight:800; font-size:13px; padding:8px 18px; border-radius:8px; display:flex; align-items:center; gap:8px; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.12);">
                   <span>📱 WhatsApp PayGold</span>
@@ -1046,7 +1049,11 @@
       }
     });
   </script>
-  <script src="js/grandes-eventos-bundled.js?v=10.7.3"></script>
+  <script src="js/grandes-eventos-bundled.js?v=10.7.15"></script>
+    <script src="js/paygold-service.js?v=10.7.15"></script>
+    <script src="js/paygold-session.js?v=10.7.15"></script>
+    <script src="js/ge-paygold.js?v=10.7.15"></script>
+    <script src="js/ge-event-docs.js?v=10.7.15"></script>
 
   <!-- MODAL ENVIAR MENÚ WHATSAPP -->
   <div id="modalSendMenuWhatsApp" class="modal-overlay hidden">
@@ -1055,8 +1062,8 @@
         <div style="display:flex; align-items:center; gap:10px;">
           <span style="font-size:22px;">📱</span>
           <div>
-            <h3 style="margin:0; font-size:16px; font-weight:800; color:#ffffff;">Enviar Menú Fin de Año 2026</h3>
-            <p style="margin:0; font-size:11px; color:#dcfce7;">Sercotel Hotel Guadiana • Envío directo por WhatsApp</p>
+            <h3 id="geMenuWaTitle" style="margin:0; font-size:16px; font-weight:800; color:#ffffff;">Enviar menú</h3>
+            <p id="geMenuWaSub" style="margin:0; font-size:11px; color:#dcfce7;">Envío directo por WhatsApp</p>
           </div>
         </div>
         <button type="button" id="btnCloseMenuWhatsApp" style="background:none; border:none; color:#ffffff; font-size:26px; line-height:1; cursor:pointer;" title="Cerrar">&times;</button>
