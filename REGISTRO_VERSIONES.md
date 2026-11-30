@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.7`
+- **Versión:** `v10.7.8`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.8] - 30/11/2026
+- **Módulos:** PayGold (js/paygold-service.js), restaurante.html, salones.html
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: aviso si la reserva ya tiene un enlace pendiente (se puede generar otro tras confirmar)
 
 ### [v10.7.7] - 30/11/2026
 - **Módulos:** PayGold (js/paygold-session.js, js/paygold-service.js), restaurante.html, salones.html
