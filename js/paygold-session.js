@@ -20,11 +20,22 @@
         renderChip(user);
     });
 
+    // Reenvía el correo de confirmación (como máximo una vez cada 2 minutos)
+    let lastVerifySent = 0;
+    window.resendPayGoldEmailVerification = async function () {
+        if (!auth.currentUser || auth.currentUser.emailVerified || Date.now() - lastVerifySent < 120000) return false;
+        lastVerifySent = Date.now();
+        try { await auth.currentUser.sendEmailVerification(); return true; } catch (_) { return false; }
+    };
     window.getPayGoldIdToken = async () => (auth.currentUser ? auth.currentUser.getIdToken() : null);
     window.payGoldLogout = () => auth.signOut();
 
-    window.ensurePayGoldSession = function () {
-        if (auth.currentUser) return auth.currentUser.getIdToken();
+    window.ensurePayGoldSession = async function () {
+        if (auth.currentUser) {
+            // Refresca por si acaba de confirmar su email (el servidor lo comprueba)
+            if (!auth.currentUser.emailVerified) { try { await auth.currentUser.reload(); } catch (_) {} }
+            return auth.currentUser.getIdToken(!auth.currentUser.emailVerified);
+        }
         if (pending) return pending;
         pending = new Promise((resolve, reject) => openModal(resolve, reject))
             .finally(() => { pending = null; });
@@ -126,6 +137,7 @@
                     if (name.length < 3) throw { code: 'local/name' };
                     const cred = await auth.createUserWithEmailAndPassword(email, pass);
                     await cred.user.updateProfile({ displayName: name });
+                    try { await cred.user.sendEmailVerification(); } catch (_) { /* se reintenta al generar */ }
                     await cred.user.getIdToken(true);
                 } else {
                     await auth.signInWithEmailAndPassword(email, pass);

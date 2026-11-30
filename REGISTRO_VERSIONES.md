@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.6`
+- **Versión:** `v10.7.7`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.7] - 30/11/2026
+- **Módulos:** PayGold (js/paygold-session.js, js/paygold-service.js), restaurante.html, salones.html
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: usuarios de cobro creados desde Control Total (confirmación de email al registrarse) y recarga de caché de los scripts de pago
 
 ### [v10.7.6] - 30/11/2026
 - **Módulos:** Salones (js/salones.js, salones.html), Restaurante (restaurante.html), PayGold (js/paygold-service.js, js/paygold-session.js)
