@@ -1417,8 +1417,22 @@
         const elSalonesCardExpiry = document.getElementById("evt-card-expiry");
         const elSalonesCardBrand = document.getElementById("evt-card-brand");
 
+        // Nº de reserva fijo del evento (6 cifras). Va delante en el pedido Redsys: EVT-482193 -> 482193MESA01
+        const numeroReservaEvt = (function () {
+            if (existing && existing.numeroReserva) return String(existing.numeroReserva);
+            const m = existing && String(existing.paygoldRef || "").match(/^EVT-?(\d{4,})$/i);
+            if (m) return m[1];
+            const buf = new Uint32Array(1);
+            window.crypto.getRandomValues(buf);
+            return String(100000 + (buf[0] % 900000));
+        })();
+        window._evtNumeroReserva = numeroReservaEvt;
+        const lblNumRes = document.getElementById("lblEvtNumeroReserva");
+        if (lblNumRes) lblNumRes.innerText = numeroReservaEvt;
+
         if (existing) {
-            if (elSalonesPayRef) elSalonesPayRef.value = existing.paygoldRef || existing.reservaId || ("EVT-" + Date.now().toString().slice(-6));
+            // Si ya tenía referencia PayGold (enlaces enviados) se respeta tal cual
+            if (elSalonesPayRef) elSalonesPayRef.value = existing.paygoldRef || existing.reservaId || ("EVT-" + numeroReservaEvt);
             if (elSalonesPayAmount) elSalonesPayAmount.value = (existing.paygoldAmount !== undefined && existing.paygoldAmount !== null && existing.paygoldAmount !== '') ? existing.paygoldAmount : (existing.senalPagada || "");
             if (elSalonesPayStatus) elSalonesPayStatus.value = existing.paygoldStatus || "pendiente";
             if (elSalonesPayLink) elSalonesPayLink.value = existing.paygoldLink || "";
@@ -1426,7 +1440,7 @@
             if (elSalonesCardExpiry) elSalonesCardExpiry.value = existing.cardExpiry || "";
             if (elSalonesCardBrand) elSalonesCardBrand.value = existing.cardBrand || "Visa";
         } else {
-            if (elSalonesPayRef) elSalonesPayRef.value = "EVT-" + Date.now().toString().slice(-6);
+            if (elSalonesPayRef) elSalonesPayRef.value = "EVT-" + numeroReservaEvt;
             if (elSalonesPayAmount) elSalonesPayAmount.value = "";
             if (elSalonesPayStatus) elSalonesPayStatus.value = "pendiente";
             if (elSalonesPayLink) elSalonesPayLink.value = "";
@@ -1797,6 +1811,19 @@
         // Reset ID and metadata to turn current view into a NEW booking
         currentBookingId = null;
         window.currentEventBudgetID = null;
+
+        // La copia es otra reserva: nº de reserva nuevo y PayGold vacío
+        const bufDup = new Uint32Array(1);
+        window.crypto.getRandomValues(bufDup);
+        window._evtNumeroReserva = String(100000 + (bufDup[0] % 900000));
+        const lblNumResDup = document.getElementById("lblEvtNumeroReserva");
+        if (lblNumResDup) lblNumResDup.innerText = window._evtNumeroReserva;
+        const dupRef = document.getElementById("evt-paygold-ref");
+        if (dupRef) dupRef.value = "EVT-" + window._evtNumeroReserva;
+        const dupLink = document.getElementById("evt-paygold-link");
+        if (dupLink) dupLink.value = "";
+        const dupStatus = document.getElementById("evt-paygold-status");
+        if (dupStatus) dupStatus.value = "pendiente";
 
         // Update UI to reflect "New" state
         const h3 = document.querySelector("#modal-evt h3");
@@ -2228,6 +2255,7 @@
                 interna: document.getElementById("evt-nota-interna").value,
                 cliente: document.getElementById("evt-nota-cliente").value
             },
+            numeroReserva: window._evtNumeroReserva || "",
             presupuestoId: window.currentEventBudgetID || (currentBookingId ? (window._resRegistry[currentBookingId]?.presupuestoId || null) : null) || null,
             paygoldRef: document.getElementById("evt-paygold-ref") ? document.getElementById("evt-paygold-ref").value.trim() : "",
             paygoldAmount: document.getElementById("evt-paygold-amount") ? parseFloat(document.getElementById("evt-paygold-amount").value) || 0 : 0,
@@ -2836,7 +2864,7 @@
             const cliente = document.getElementById("evt-nombre")?.value.trim() || "Cliente";
             const phone = document.getElementById("evt-telefono")?.value.trim() || "";
             const email = document.getElementById("evt-email")?.value.trim() || "";
-            const ref = document.getElementById("evt-paygold-ref")?.value.trim() || ("EVT-" + Date.now().toString().slice(-6));
+            const ref = document.getElementById("evt-paygold-ref")?.value.trim() || ("EVT-" + (window._evtNumeroReserva || Date.now().toString().slice(-6)));
             const senalVal = parseFloat(document.getElementById("evt-paygold-amount")?.value) || 0;
             const totalRaw = document.getElementById("evt-total")?.innerText || "";
             const totalVal = window.MesaChef?.parseEuroInput ? window.MesaChef.parseEuroInput(totalRaw) : senalVal;
