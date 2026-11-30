@@ -13,13 +13,25 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.9`
+- **Versión:** `v10.7.11`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.11] - 30/11/2026
+- **Módulos:** Restaurante (js/restaurante.js)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante: el buscador encuentra por teléfono todas las reservas (futuras, pasadas y anuladas), con o sin espacios
+
+### [v10.7.10] - 30/11/2026
+- **Módulos:** Restaurante (js/restaurante.js), Salones (js/salones.js), PayGold (js/paygold-service.js), HTML
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: botón Redsys también en Guadiana (sin abrir TPV manual); el enlace usa el REF de la reserva y el total; hay que guardar antes de generar
 
 ### [v10.7.9] - 30/11/2026
 - **Módulos:** PayGold (js/paygold-service.js), Salones (js/salones.js), Restaurante (js/restaurante.js), HTML

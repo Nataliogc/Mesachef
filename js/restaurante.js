@@ -525,19 +525,26 @@
     // GENERAR ENLACE REDSYS CUMBRIA (1 CLIC)
     document.getElementById("btnGenerarPaygoldRedsysRte")?.addEventListener("click", () => {
       const currentHotel = localStorage.getItem(STORAGE_KEY) || "Guadiana";
+      // El servidor comprueba el importe contra la reserva guardada: hay que guardarla antes
+      if (!document.getElementById("campoId")?.value) {
+        alert("Guarda la reserva antes de generar el enlace de pago.");
+        return;
+      }
       const name = document.getElementById("campoNombre")?.value.trim() || "Cliente";
       const phone = document.getElementById("campoTelefono")?.value.trim() || "";
-      const ref = document.getElementById("campoPaygoldRef")?.value.trim() || ("RES-" + Date.now().toString().slice(-6));
+      // Referencia = REF de la reserva (RES-029013) -> pedido Redsys 029013MESA01
+      const refReserva = (document.getElementById("campoReferencia")?.value || "").trim();
+      const ref = (refReserva && refReserva !== "SIN REF") ? refReserva : (document.getElementById("campoPaygoldRef")?.value.trim() || "");
       const fianzaVal = parseFloat(document.getElementById("campoPaygoldAmount")?.value) || 0;
-      const totalRaw = document.getElementById("campoTotalDisplay")?.innerText || "";
-      const totalVal = window.MesaChef?.parseEuroInput ? window.MesaChef.parseEuroInput(totalRaw) : fianzaVal;
+      const totalRaw = document.getElementById("displayTotal")?.innerText || "";
+      const totalVal = window.MesaChef?.parseEuroInput ? window.MesaChef.parseEuroInput(totalRaw) : (parseFloat(String(totalRaw).replace(/[^0-9,.-]/g, "").replace(",", ".")) || 0);
 
       window.PayGoldService?.openGeneratorModal({
         hotel: currentHotel,
         customerName: name,
         customerMobile: phone,
         referenceId: ref,
-        amount: fianzaVal,
+        amount: fianzaVal || totalVal,
         total: totalVal || fianzaVal,
         onSuccess: (res) => {
           const elLink = document.getElementById("campoPaygoldLink");
@@ -545,7 +552,8 @@
           const elAmount = document.getElementById("campoPaygoldAmount");
           const elStatus = document.getElementById("campoPaygoldStatus");
           if (elLink) elLink.value = res.paymentUrl;
-          if (elRef && res.orderId) elRef.value = res.orderId;
+          // La referencia sigue siendo la de la reserva (el nº de pedido Redsys lo guarda el servidor)
+          if (elRef) elRef.value = ref;
           if (elAmount && res.amount) elAmount.value = res.amount;
           if (elStatus) elStatus.value = "enlace_enviado";
         }
@@ -2544,6 +2552,7 @@
       espacio: document.getElementById("campoEspacio").value,
       nombre: nombre,
       telefono: telefono,
+      telefonoDigits: String(telefono || '').replace(/\D/g, '').slice(-9),
       hora: document.getElementById("campoHora").value,
       mesa: document.getElementById("campoMesa").value.trim(), // [NEW] Save Mesa
       pax: pax,
@@ -2776,9 +2785,16 @@
     }
   }
 
+  // Buscador: semana cargada + (con teléfono completo) todas las reservas del hotel, futuras y pasadas.
+  // Consulta directa por teléfono: solo lee las reservas que coinciden (mínimo gasto en Firebase).
+  let searchSeq = 0;
+  let searchTimer = null;
+
   function doSearch(query) {
     const container = document.getElementById("searchResults");
     if (!container) return;
+    const seq = ++searchSeq;
+    clearTimeout(searchTimer);
 
     if (!query) {
       container.classList.add("hidden");
@@ -2786,13 +2802,44 @@
     }
 
     const q = query.toLowerCase();
+    const qDigits = query.replace(/\D/g, '');
     const results = loadedReservations.filter(r => {
       if (r.type === 'lock') return false;
-      const combined = `${r.nombre || ''} ${r.cliente || ''} ${r.telefono || ''} ${r.email || ''} ${r.id || ''} ${r.espacio || ''} `.toLowerCase();
+      const combined = `${r.nombre || ''} ${r.cliente || ''} ${r.telefono || ''} ${r.email || ''} ${r.id || ''} ${r.referencia || ''} ${r.espacio || ''} `.toLowerCase();
       const dateStr = r.fecha && r.fecha.toDate ? utils.toIsoDate(r.fecha.toDate()) : (r.fecha || "");
-      return combined.includes(q) || dateStr.includes(q);
+      const phoneMatch = qDigits.length >= 3 && String(r.telefono || '').replace(/\D/g, '').includes(qDigits);
+      return combined.includes(q) || dateStr.includes(q) || phoneMatch;
     });
     renderSearchResults(results);
+
+    if (qDigits.length >= 9) {
+      searchTimer = setTimeout(() => searchAllByPhone(qDigits, results, seq), 450);
+    }
+  }
+
+  async function searchAllByPhone(qDigits, localResults, seq) {
+    const d9 = qDigits.slice(-9);
+    const spaced3 = `${d9.slice(0, 3)} ${d9.slice(3, 6)} ${d9.slice(6)}`;
+    const spaced2 = `${d9.slice(0, 3)} ${d9.slice(3, 5)} ${d9.slice(5, 7)} ${d9.slice(7)}`;
+    const variants = [...new Set([d9, spaced3, spaced2, '+34' + d9, '+34 ' + d9, '+34 ' + spaced3, '0034' + d9, '34' + d9])].slice(0, 10);
+    const hotel = localStorage.getItem(STORAGE_KEY) || "Guadiana";
+    try {
+      const col = db.collection("reservas_restaurante");
+      const [byDigits, byText] = await Promise.all([
+        col.where("hotel", "==", hotel).where("telefonoDigits", "==", d9).limit(100).get(),
+        col.where("hotel", "==", hotel).where("telefono", "in", variants).limit(100).get()
+      ]);
+      if (seq !== searchSeq) return; // el usuario ya ha escrito otra cosa
+      const byId = new Map(localResults.map(r => [r.id, r]));
+      [...byDigits.docs, ...byText.docs].forEach(d => {
+        const r = { id: d.id, ...d.data() };
+        if (r.type === 'lock' || (r.hotel && r.hotel !== hotel)) return;
+        if (!byId.has(r.id)) byId.set(r.id, r);
+      });
+      renderSearchResults([...byId.values()]);
+    } catch (err) {
+      console.warn("[Buscador] Búsqueda por teléfono no disponible:", err);
+    }
   }
 
   window.toggleLock = function (space, dateStr, turno) {
@@ -2818,6 +2865,11 @@
         const rDate = r.fecha && r.fecha.toDate ? r.fecha.toDate() : new Date(r.fecha);
         const datePretty = utils.formatDateShort(rDate);
         const name = r.nombre || r.cliente || "Sin Nombre";
+        const estadoTxt = String(r.estado || 'pendiente').toLowerCase();
+        const anulada = ['anulada', 'anulado', 'cancelada', 'cancelado'].includes(estadoTxt);
+        const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+        const cuando = anulada ? 'Anulada' : (rDate >= hoy ? 'Futura' : 'Pasada');
+        const cuandoCls = anulada ? 'bg-rose-100 text-rose-700' : (cuando === 'Futura' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600');
 
         const item = document.createElement("div");
         item.className = "p-3 hover:bg-blue-50 cursor-pointer flex justify-between items-center transition border-b border-gray-50 last:border-0";
@@ -2826,7 +2878,7 @@
                       <span class="font-bold text-slate-800 text-sm">${name}</span>
                       <span class="text-[10px] text-slate-500 uppercase">📅 ${datePretty} &bull; ${r.espacio || 'Restaurante'} &bull; ${r.turno}</span>
                   </div>
-      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${r.estado || 'pendiente'}</span>
+      <span class="flex gap-1"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${cuandoCls}">${cuando}</span>${anulada ? '' : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${r.estado || 'pendiente'}</span>`}</span>
     `;
         item.onclick = () => selectSearchResult(r);
         container.appendChild(item);

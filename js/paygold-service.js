@@ -25,9 +25,9 @@
             // TPV Virtual nuevo (Eurocaja Rural · SWEETMOON DESARROLLOS SL). El 168355840 era el anterior (enlace manual).
             fuc: '168381036',
             terminal: '001',
-            // false mientras Redsys lo tenga en PRUEBAS: el personal sigue con el enlace manual.
-            // Para probar: añadir ?paygoldTest=1 a la dirección. Al pasar a real, poner true.
-            autoReady: false
+            // Botón "Generar enlace Redsys" como en Cumbria. Mientras Redsys lo tenga en PRUEBAS,
+            // el servidor solo deja generar al propietario (y emails de prueba).
+            autoReady: true
         }
     };
 

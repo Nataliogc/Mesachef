@@ -2867,6 +2867,11 @@
             const cliente = document.getElementById("evt-nombre")?.value.trim() || "Cliente";
             const phone = document.getElementById("evt-telefono")?.value.trim() || "";
             const email = document.getElementById("evt-email")?.value.trim() || "";
+            // El servidor comprueba el importe contra el evento guardado: hay que guardarlo antes
+            if (typeof currentBookingId !== "undefined" && !currentBookingId) {
+                alert("Guarda el evento antes de generar el enlace de pago.");
+                return;
+            }
             const ref = document.getElementById("evt-paygold-ref")?.value.trim() || ("EVT-" + (window._evtNumeroReserva || Date.now().toString().slice(-6)));
             const senalVal = parseFloat(document.getElementById("evt-paygold-amount")?.value) || 0;
             const totalRaw = document.getElementById("evt-total")?.innerText || "";
@@ -2878,7 +2883,7 @@
                 customerMobile: phone,
                 customerEmail: email,
                 referenceId: ref,
-                amount: senalVal,
+                amount: senalVal || totalVal,
                 total: totalVal || senalVal,
                 onSuccess: function (res) {
                     const elLink = document.getElementById("evt-paygold-link");
@@ -2886,7 +2891,8 @@
                     const elAmount = document.getElementById("evt-paygold-amount");
                     const elStatus = document.getElementById("evt-paygold-status");
                     if (elLink) elLink.value = res.paymentUrl;
-                    if (elRef && res.orderId) elRef.value = res.orderId;
+                    // La referencia sigue siendo la del evento (EVT-xxxxxx); el nº de pedido Redsys lo guarda el servidor
+                    if (elRef) elRef.value = ref;
                     if (elAmount && res.amount) elAmount.value = res.amount;
                     if (elStatus) elStatus.value = "enlace_enviado";
                 }
