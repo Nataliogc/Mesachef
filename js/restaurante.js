@@ -2008,20 +2008,23 @@
     const lblDescRte = document.getElementById("lblPaygoldLinkDescRte");
     const lblReqRte = document.getElementById("lblPaygoldReqMsgRte");
 
-    if (lblHotelRte) lblHotelRte.innerText = isGuadianaRte ? "Garantía PayGold (Eurocaja Rural)" : "Pasarela PayGold Redsys (Cumbria Spa & Hotel)";
-    if (chipFucRte) chipFucRte.innerText = isGuadianaRte ? "168355840-001" : "168271567-001";
+    const redsysAutoRte = window.PayGoldService && typeof window.PayGoldService.isAutoReady === 'function'
+    ? window.PayGoldService.isAutoReady(activeHotelRte) : !isGuadianaRte;
+    const manualRte = isGuadianaRte && !redsysAutoRte; // Guadiana en pruebas: enlace manual de Eurocaja como hasta ahora
+    if (lblHotelRte) lblHotelRte.innerText = manualRte ? "Garantía PayGold (Eurocaja Rural)" : `Pasarela PayGold Redsys (${isGuadianaRte ? "Sercotel Guadiana" : "Cumbria Spa & Hotel"})`;
+    if (chipFucRte) chipFucRte.innerText = manualRte ? "168355840-001" : (isGuadianaRte ? "168381036-001" : "168271567-001");
     if (linkTpvRte) {
         linkTpvRte.href = "https://canales.redsys.es/portal";
-        linkTpvRte.classList.toggle("hidden", !isGuadianaRte);
+        linkTpvRte.classList.toggle("hidden", !manualRte);
     }
     if (btnGenRedsysRte) {
-        btnGenRedsysRte.classList.toggle("hidden", isGuadianaRte);
+        btnGenRedsysRte.classList.toggle("hidden", !redsysAutoRte);
     }
     if (lblDescRte) {
-        lblDescRte.innerText = isGuadianaRte ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";
+        lblDescRte.innerText = manualRte ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";
     }
     if (lblReqRte) {
-        lblReqRte.innerText = isGuadianaRte ? "(Obligatorio para WhatsApp)" : "⚡ 1 Clic para generar o pegar";
+        lblReqRte.innerText = manualRte ? "(Obligatorio para WhatsApp)" : "⚡ 1 Clic para generar o pegar";
     }
 
     // Reset details

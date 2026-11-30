@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.8`
+- **Versión:** `v10.7.9`
 - **Última Actualización:** 30/11/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.9] - 30/11/2026
+- **Módulos:** PayGold (js/paygold-service.js), Salones (js/salones.js), Restaurante (js/restaurante.js), HTML
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold Guadiana: TPV nuevo 168381036 (en pruebas: enlace manual para el personal; ?paygoldTest=1 para probar)
 
 ### [v10.7.8] - 30/11/2026
 - **Módulos:** PayGold (js/paygold-service.js), restaurante.html, salones.html

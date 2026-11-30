@@ -22,9 +22,12 @@
         guadiana: {
             id: 'guadiana',
             name: 'Sercotel Guadiana',
-            fuc: '168355840',
+            // TPV Virtual nuevo (Eurocaja Rural · SWEETMOON DESARROLLOS SL). El 168355840 era el anterior (enlace manual).
+            fuc: '168381036',
             terminal: '001',
-            autoReady: false // Pendiente de activación de API en Eurocaja
+            // false mientras Redsys lo tenga en PRUEBAS: el personal sigue con el enlace manual.
+            // Para probar: añadir ?paygoldTest=1 a la dirección. Al pasar a real, poner true.
+            autoReady: false
         }
     };
 
@@ -40,6 +43,13 @@
     }
     const PayGoldService = {
         HOTELS,
+
+        // ¿Se genera el enlace desde MesaChef (botón Redsys) para este hotel?
+        isAutoReady(hotelRaw) {
+            const k = this.getHotelKey(hotelRaw);
+            if (HOTELS[k]?.autoReady) return true;
+            try { return /[?&]paygoldTest=1\b/.test(window.location.search); } catch (_) { return false; }
+        },
 
         getHotelKey(hotelRaw) {
             if (!hotelRaw) return 'guadiana';

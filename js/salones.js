@@ -1392,20 +1392,23 @@
         const lblDescSalones = document.getElementById("lblPaygoldLinkDescSalones");
         const lblReqSalones = document.getElementById("lblPaygoldReqMsgSalones");
 
-        if (lblHotelSalones) lblHotelSalones.innerText = isGuadianaSalones ? "Garantía y Señal PayGold (Eurocaja Rural)" : "Pasarela PayGold Redsys (Cumbria Spa & Hotel)";
-        if (chipFucSalones) chipFucSalones.innerText = isGuadianaSalones ? "168355840-001" : "168271567-001";
+        const redsysAutoSalones = window.PayGoldService && typeof window.PayGoldService.isAutoReady === 'function'
+        ? window.PayGoldService.isAutoReady(currentHotel) : !isGuadianaSalones;
+        const manualSalones = isGuadianaSalones && !redsysAutoSalones; // Guadiana en pruebas: enlace manual de Eurocaja como hasta ahora
+        if (lblHotelSalones) lblHotelSalones.innerText = manualSalones ? "Garantía y Señal PayGold (Eurocaja Rural)" : `Pasarela PayGold Redsys (${isGuadianaSalones ? "Sercotel Guadiana" : "Cumbria Spa & Hotel"})`;
+        if (chipFucSalones) chipFucSalones.innerText = manualSalones ? "168355840-001" : (isGuadianaSalones ? "168381036-001" : "168271567-001");
         if (linkTpvSalones) {
             linkTpvSalones.href = "https://canales.redsys.es/portal";
-            linkTpvSalones.classList.toggle("hidden", !isGuadianaSalones);
+            linkTpvSalones.classList.toggle("hidden", !manualSalones);
         }
         if (btnGenRedsysSalones) {
-            btnGenRedsysSalones.classList.toggle("hidden", isGuadianaSalones);
+            btnGenRedsysSalones.classList.toggle("hidden", !redsysAutoSalones);
         }
         if (lblDescSalones) {
-            lblDescSalones.innerText = isGuadianaSalones ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";
+            lblDescSalones.innerText = manualSalones ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";
         }
         if (lblReqSalones) {
-            lblReqSalones.innerText = isGuadianaSalones ? "(Obligatorio para WhatsApp)" : "⚡ 1 Clic para generar o pegar";
+            lblReqSalones.innerText = manualSalones ? "(Obligatorio para WhatsApp)" : "⚡ 1 Clic para generar o pegar";
         }
 
         // PayGold field population
