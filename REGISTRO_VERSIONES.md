@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.20`
+- **Versión:** `v10.7.21`
 - **Última Actualización:** 01/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.21] - 01/12/2026
+- **Módulos:** restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante: sin panel de pagos en reservas incluidas
 
 ### [v10.7.20] - 01/12/2026
 - **Módulos:** sw

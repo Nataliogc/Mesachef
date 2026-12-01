@@ -16,6 +16,9 @@ function renderPaygoldInfoRte(data) {
   const box = document.getElementById('paygoldInfoRte');
   if (!box) return;
   if (!data || !data.id && !data.referencia) { box.className = 'hidden'; box.innerHTML = ''; return; } // reserva nueva
+  const incl = document.getElementById('checkServicioIncluido');
+  const hasHistory = (Array.isArray(data.paygoldEnvios) && data.paygoldEnvios.length) || data.paygoldLastSent || (Array.isArray(data.pagos) && data.pagos.length);
+  const isIncl = (incl && incl.checked) || data.incluido === true || data.servicioIncluido === true;
   const d = data;
   const eur = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
   const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch (e) { return ''; } };
@@ -36,7 +39,7 @@ function renderPaygoldInfoRte(data) {
   };
   const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td>${envioEstado(e)}</td></tr>`).join('');
   const rowsCob = cobros.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(p.tarjeta || p.metodo || '')}</td></tr>`).join('');
-  box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1];
+  box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1] + (isIncl && !hasHistory ? ' hidden' : '');
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-current/10">
       <div class="font-bold">💳 Pagos · ${paygoldEsc(ui[0])}</div>
@@ -742,6 +745,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
         if (container) container.classList.remove("hidden");
         if (badgeDirecto) badgeDirecto.classList.add("hidden");
         document.getElementById("sectionRestaurantePaygold")?.classList.add("hidden");
+        document.getElementById("paygoldInfoRte")?.classList.add("hidden"); // incluido: sin gestión de pagos
       } else {
         if (precioAdl) { precioAdl.disabled = false; }
         if (precioNin) { precioNin.disabled = false; }
@@ -752,6 +756,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
         if (container) container.classList.add("hidden");
         if (badgeDirecto) badgeDirecto.classList.remove("hidden");
         document.getElementById("sectionRestaurantePaygold")?.classList.remove("hidden");
+        { const pi = document.getElementById("paygoldInfoRte"); if (pi && pi.innerHTML.trim()) pi.classList.remove("hidden"); }
       }
     };
 
