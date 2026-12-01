@@ -1602,6 +1602,7 @@
             document.getElementById("evt-incluido").checked = existing.detalles?.incluido === true;
             { const sc = document.getElementById("evt-salon-sincargo"); if (sc) sc.checked = existing.detalles?.salonSinCargo === true; }
             toggleIncluido();
+            window._salonesRenderPagos(existing);
 
             // READ ONLY / NEXUS GROUPS CHECK
             const isPast = (dateStr || existing.fecha) < utils.toIsoDate(new Date());
@@ -1773,6 +1774,7 @@
             // [NEW] Reset Incluido
             document.getElementById("evt-incluido").checked = false;
             { const sc = document.getElementById("evt-salon-sincargo"); if (sc) sc.checked = false; }
+            window._salonesRenderPagos(null);
             toggleIncluido();
         }
 
@@ -2022,6 +2024,17 @@
         }
     };
 
+    // Panel de pagos del evento (lo rellena el servidor al generar enlaces y al recibir pagos)
+    window._salonesRenderPagos = function (data) {
+        if (typeof window.renderPaygoldPanel !== "function") return;
+        if (!data || !data.id) { window.renderPaygoldPanel("paygoldInfoSalones", null); return; }
+        const servicios = Array.isArray(data.servicios) ? data.servicios : [];
+        const total = servicios.reduce((a, x) => a + (x ? (x.total !== undefined ? Number(x.total) : Number(x.uds || 0) * Number(x.precio || 0)) || 0 : 0), 0);
+        const hasHistory = (Array.isArray(data.paygoldEnvios) && data.paygoldEnvios.length) || data.paygoldLastSent || (Array.isArray(data.pagos) && data.pagos.length);
+        const incl = document.getElementById("evt-incluido")?.checked || data.detalles?.incluido === true;
+        window.renderPaygoldPanel("paygoldInfoSalones", data, { total, cobrado: Number(data.senalPagada || 0), hide: incl && !hasHistory });
+    };
+
     window.toggleSalonSinCargo = function () {
         const on = !!document.getElementById("evt-salon-sincargo")?.checked;
         document.querySelectorAll("#services-list tr").forEach(row => {
@@ -2037,6 +2050,7 @@
     window.toggleIncluido = function () {
         const isIncluido = document.getElementById("evt-incluido") ? document.getElementById("evt-incluido").checked : false;
         document.getElementById("sectionSalonesPaygold")?.classList.toggle("hidden", isIncluido);
+        { const pi = document.getElementById("paygoldInfoSalones"); if (pi && isIncluido) pi.classList.add("hidden"); else if (pi && pi.innerHTML.trim()) pi.classList.remove("hidden"); }
         const totalContainer = document.getElementById("evt-total") ? document.getElementById("evt-total").parentElement : null;
 
         if (isIncluido) {
@@ -2963,6 +2977,13 @@
                     if (elRef) elRef.value = ref;
                     if (elAmount && res.amount) elAmount.value = res.amount;
                     if (elStatus) elStatus.value = "enlace_enviado";
+                    // Releer el evento: el servidor ya ha anotado la lista de enlaces (1 lectura)
+                    const bid = window._salonesBookingId;
+                    if (bid && window.firebase) {
+                        firebase.firestore().collection("reservas_salones").doc(String(bid)).get()
+                            .then(snap => { if (snap.exists) window._salonesRenderPagos({ id: snap.id, ...snap.data() }); })
+                            .catch(err => console.warn("[PayGold] No se pudo refrescar el panel de pagos", err));
+                    }
                 }
             });
         });

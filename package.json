@@ -1,6 +1,6 @@
 {
     "name": "mesa-chef-matrix",
-    "version": "10.7.28",
+    "version": "10.7.29",
     "description": "Gestión de Eventos y Restaurante",
     "main": "index.html",
     "scripts": {
