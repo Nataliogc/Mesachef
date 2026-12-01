@@ -13,13 +13,25 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.18`
+- **Versión:** `v10.7.20`
 - **Última Actualización:** 01/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.20] - 01/12/2026
+- **Módulos:** sw
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Service worker: no borra cachés de Nexus/CapaSuite y no intercepta Firebase
+
+### [v10.7.19] - 01/12/2026
+- **Módulos:** restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante: panel de pagos (enlaces enviados y cobros) en la ficha
 
 ### [v10.7.18] - 01/12/2026
 - **Módulos:** sw

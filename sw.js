@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mesachef-matrix-v10.7.18';
+const CACHE_NAME = 'mesachef-matrix-v10.7.20';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
@@ -17,7 +17,7 @@ self.addEventListener('activate', (event) => {
         caches.keys().then((cacheNames) => {
             return Promise.all(
                 cacheNames.map((cacheName) => {
-                    if (cacheName !== CACHE_NAME) {
+                    if (cacheName.startsWith('mesachef-matrix-') && cacheName !== CACHE_NAME) { // solo las de MesaChef: Nexus y CapaSuite comparten dominio
                         console.log('[SW] Purgando caché antigua:', cacheName);
                         return caches.delete(cacheName);
                     }
@@ -31,6 +31,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     if (!event.request.url.startsWith('http')) return;
+    if (new URL(event.request.url).origin !== self.location.origin) return; // Firebase/Google van directos a la red
 
     // Network First para asegurar que siempre se carga la versión más reciente
     event.respondWith(

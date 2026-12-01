@@ -15,23 +15,46 @@ function paygoldEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c
 function renderPaygoldInfoRte(data) {
   const box = document.getElementById('paygoldInfoRte');
   if (!box) return;
-  const d = data || {};
+  if (!data || !data.id && !data.referencia) { box.className = 'hidden'; box.innerHTML = ''; return; } // reserva nueva
+  const d = data;
+  const eur = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
+  const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch (e) { return ''; } };
   const st = d.paygoldStatus || 'pendiente';
-  const sent = d.paygoldLastSent || null;
-  const res = d.paygoldLastResult || null;
-  if (st === 'pendiente' && !sent && !res && !d.paygoldLink) { box.className = 'hidden'; box.innerHTML = ''; return; }
   const ui = PAYGOLD_STATE_UI[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
-  const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}); } catch (e) { return ''; } };
-  const parts = [`<strong>${paygoldEsc(ui[0])}</strong>`];
-  if (sent) parts.push(`Enviado ${paygoldEsc(fmt(sent.sentAt))} · Pedido <span class="font-mono">${paygoldEsc(sent.order)}</span> · ${Number(sent.amount || 0).toFixed(2)} €`);
-  if (res && res.order) parts.push(`Respuesta banco ${paygoldEsc(fmt(res.updatedAt))} · Pedido <span class="font-mono">${paygoldEsc(res.order)}</span>${res.amount ? ' · ' + Number(res.amount).toFixed(2) + ' €' : ''}${res.description ? ' · ' + paygoldEsc(res.description) : ''}`);
-  const cobrado = Number(d.fianzaPagada || 0);
-  if (cobrado > 0) parts.push(`Total cobrado: <strong>${cobrado.toFixed(2)} €</strong>`);
-  if (d.paygoldLink) parts.push(`<button type="button" id="btnCopyPaygoldLinkRte" class="underline font-bold">Copiar enlace</button>`);
-  box.className = 'mb-2 px-2 py-1.5 rounded-lg border text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 ' + ui[1];
-  box.innerHTML = parts.join('<span class="opacity-40">|</span>');
+  const pagos = Array.isArray(d.pagos) ? d.pagos.filter(p => p && (p.orderId || p.importe)) : [];
+  const denied = (d.paygoldLastError && d.paygoldLastResult) ? String(d.paygoldLastResult.order || '') : '';
+  const cobros = pagos.filter(p => !(denied && String(p.orderId) === denied && Number(d.paygoldLastResult.code) >= 100));
+  const cobrado = Math.max(Number(d.fianzaPagada || 0), cobros.reduce((a, p) => a + (Number(p.importe) || 0), 0));
+  const total = Number(d.total || d.totalReserva || 0);
+  let envios = Array.isArray(d.paygoldEnvios) ? d.paygoldEnvios.slice() : [];
+  if (!envios.length && d.paygoldLastSent) envios = [d.paygoldLastSent];
+  const envioEstado = (e) => {
+    const p = pagos.find(x => String(x.orderId) === String(e.order));
+    if (!p) return '<span class="text-amber-700 font-bold">Pendiente de pago</span>';
+    if (denied && String(e.order) === denied && Number(d.paygoldLastResult.code) >= 100) return '<span class="text-red-700 font-bold">Denegado</span>';
+    return '<span class="text-emerald-700 font-bold">Pagado</span>';
+  };
+  const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td>${envioEstado(e)}</td></tr>`).join('');
+  const rowsCob = cobros.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(p.tarjeta || p.metodo || '')}</td></tr>`).join('');
+  box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1];
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-current/10">
+      <div class="font-bold">💳 Pagos · ${paygoldEsc(ui[0])}</div>
+      <div class="flex gap-3">
+        ${total ? `<span>Total <b>${eur(total)}</b></span>` : ''}
+        <span>Cobrado <b>${eur(cobrado)}</b></span>
+        ${total ? `<span>Pendiente <b>${eur(Math.max(0, total - cobrado))}</b></span>` : ''}
+        ${d.paygoldLink ? '<button type="button" id="btnCopyPaygoldLinkRte" class="underline font-bold">Copiar último enlace</button>' : ''}
+      </div>
+    </div>
+    <div class="px-2 py-1.5 grid md:grid-cols-2 gap-3 bg-white/60">
+      <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Enlaces enviados</div>
+        ${rowsEnv ? `<table class="w-full"><tbody>${rowsEnv}</tbody></table>` : '<div class="opacity-60">Ningún enlace enviado desde MesaChef.</div>'}</div>
+      <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Cobros recibidos</div>
+        ${rowsCob ? `<table class="w-full"><tbody>${rowsCob}</tbody></table>` : '<div class="opacity-60">Sin cobros registrados.</div>'}</div>
+    </div>`;
   const btn = document.getElementById('btnCopyPaygoldLinkRte');
-  if (btn) btn.onclick = () => navigator.clipboard.writeText(d.paygoldLink).then(() => { btn.textContent = '✓ Copiado'; setTimeout(() => btn.textContent = 'Copiar enlace', 1500); });
+  if (btn) btn.onclick = () => navigator.clipboard.writeText(d.paygoldLink).then(() => { btn.textContent = '✓ Copiado'; setTimeout(() => btn.textContent = 'Copiar último enlace', 1500); });
 }
 window.renderPaygoldInfoRte = renderPaygoldInfoRte;
 // js/restaurante.js - v7 (Fixed & Clean)
@@ -601,12 +624,12 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
             ref_.get().then(snap => {
               const cur = snap.exists ? snap.data() : {};
               const paid = ["pagado", "fianza_cobrada", "pago_parcial", "garantizado"].includes(cur.paygoldStatus);
-              const upd = { paygoldLink: res.paymentUrl, paygoldLastSent: lastSent };
+              const upd = { paygoldLink: res.paymentUrl, paygoldLastSent: lastSent, paygoldEnvios: firebase.firestore.FieldValue.arrayUnion(lastSent) };
               if (!paid) upd.paygoldStatus = "enlace_enviado";
-              return ref_.update(upd).then(() => renderPaygoldInfoRte(Object.assign({}, cur, upd)));
+              return ref_.update(upd).then(() => renderPaygoldInfoRte(Object.assign({ id: docId }, cur, upd, { paygoldEnvios: [...(cur.paygoldEnvios || []), lastSent] })));
             }).catch(err => console.warn("[PayGold] No se pudo guardar el estado del enlace", err));
           } else {
-            renderPaygoldInfoRte({ paygoldStatus: "enlace_enviado", paygoldLink: res.paymentUrl, paygoldLastSent: lastSent });
+            renderPaygoldInfoRte({ id: "nuevo", paygoldStatus: "enlace_enviado", paygoldLink: res.paymentUrl, paygoldLastSent: lastSent });
           }
         }
       });
