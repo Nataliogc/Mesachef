@@ -881,23 +881,26 @@
         const isIncluido = res.detalles?.incluido === true;
         let pagoBadge = '';
         if (res.paygoldStatus === 'garantizado' || (res.senalPagada && res.senalPagada > 0) || res.cardLast4) {
-            pagoBadge = `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 leading-none" title="Señal Pagada / Tarjeta: ${res.cardLast4 ? '•••• ' + res.cardLast4 : 'OK'} · Importe: ${res.senalPagada || res.paygoldAmount || ''}€">💳 ${res.cardLast4 ? '•••• ' + res.cardLast4 : 'PAGADO'}</span>`;
+            pagoBadge = `<span class="inline-flex items-center gap-0.5 whitespace-nowrap text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 leading-none" title="Señal Pagada / Tarjeta: ${res.cardLast4 ? '•••• ' + res.cardLast4 : 'OK'} · Importe: ${res.senalPagada || res.paygoldAmount || ''}€">💳 ${res.cardLast4 ? '•••• ' + res.cardLast4 : 'PAGADO'}</span>`;
         } else if (isIncluido) {
-            pagoBadge = `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-300 leading-none" title="Incluido en el paquete">✓ INC</span>`;
+            pagoBadge = `<span class="inline-flex items-center gap-0.5 whitespace-nowrap text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-blue-100 text-blue-700 border border-blue-300 leading-none" title="Incluido en el paquete">✓ INC</span>`;
         } else {
-            pagoBadge = `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 leading-none" title="Servicio de pago">💰 PAGO</span>`;
+            pagoBadge = `<span class="inline-flex items-center gap-0.5 whitespace-nowrap text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 leading-none" title="Servicio de pago">💰 PAGO</span>`;
         }
 
         // Salón sin cargo (campo guardado o, en eventos antiguos, línea de alquiler a 0 €)
         const isRteCard = typeof isRestauranteStyle === 'function' && isRestauranteStyle(res.salon || '');
         const rentalRows = Array.isArray(res.servicios) ? res.servicios.filter(s => s && /^alquiler sal/i.test(String(s.concepto || '').trim())) : [];
-        const salonSinCargo = !isIncluido && !isRteCard && (res.detalles?.salonSinCargo === true
-            || (res.detalles?.salonSinCargo === undefined && rentalRows.length > 0 && rentalRows.every(s => !Number(s.precio))));
-        const sinCargoBadge = salonSinCargo ? `<span class="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300 leading-none" title="El alquiler del salón no se cobra">🏛 SIN CARGO</span>` : '';
+        void rentalRows;
+        const salonSinCargo = !isIncluido && !isRteCard && res.detalles?.salonSinCargo === true;
+        const sinCargoBadge = salonSinCargo ? `<span class="inline-flex items-center whitespace-nowrap text-[9px] font-bold uppercase tracking-wide px-1 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300 leading-none" title="Salón sin cargo (alquiler no cobrado)">SIN CARGO</span>` : '';
+        // Si no hay nada que cobrar (salón sin cargo y sin servicios con precio), no mostrar "PAGO"
+        const hayImporte = Array.isArray(res.servicios) && res.servicios.some(x => x && Number(x.total || (Number(x.uds || 0) * Number(x.precio || 0))) > 0);
+        if (salonSinCargo && !hayImporte && pagoBadge.includes('💰 PAGO')) pagoBadge = '';
 
         const timeStr = res.detalles?.hora ? `<span class="opacity-75">${res.detalles.hora}</span>` : '';
         const paxTotal = (res.detalles?.pax_adultos || 0) + (res.detalles?.pax_ninos || 0);
-        const paxStr = paxTotal > 0 ? `<span class="text-[11px] bg-white/60 px-1 rounded ml-1 font-bold text-slate-700" title="Personas del montaje del salón: ${paxTotal}">🏛${paxTotal}</span>` : '';
+        const paxStr = paxTotal > 0 ? `<span class="text-[11px] bg-white/60 px-1 rounded ml-1 font-bold text-slate-700" title="Personas del montaje del salón: ${paxTotal}">👤${paxTotal}</span>` : '';
 
         const montajeName = res.detalles?.montaje || '-';
         const montajeStr = paxTotal > 0 ? `${montajeName} · ${paxTotal} pers.` : montajeName;
@@ -976,7 +979,7 @@
                     </div>
                 </div>
                 <div class="mt-0.5 text-[11px] truncate opacity-90" title="Montaje del salón: ${montajeStr}">
-                    <b class="opacity-70">🏛 Salón:</b> ${montajeStr}
+                    <b class="opacity-70">Montaje:</b> ${montajeStr}
                 </div>
             </div>
 
@@ -1053,7 +1056,8 @@
     function doSearch(query) {
         try {
             if (!query) return;
-            const q = query.toLowerCase();
+            const q = query.toLowerCase().trim();
+            const qDigits = q.replace(/\D/g, ""); // teléfono o nº de reserva sin espacios, puntos ni prefijo
 
             if (!allReservations) allReservations = [];
 
@@ -1064,7 +1068,10 @@
                 const salon = (r.salon || "").toLowerCase();
                 const dateStr = (r.fecha || "");
 
-                return name.includes(q) || tel.includes(q) || email.includes(q) || salon.includes(q) || dateStr.includes(q);
+                const telDigits = tel.replace(/\D/g, "");
+                const numRes = String(r.numeroReserva || r.paygoldRef || "").replace(/\D/g, "");
+                const byDigits = qDigits.length >= 4 && (telDigits.includes(qDigits) || (telDigits.length >= 9 && qDigits.endsWith(telDigits.slice(-9))) || numRes.includes(qDigits));
+                return byDigits || name.includes(q) || tel.includes(q) || email.includes(q) || salon.includes(q) || dateStr.includes(q);
             });
 
             renderSearchResults(results);
@@ -1414,6 +1421,8 @@
         }
         if (btnGenRedsysSalones) {
             btnGenRedsysSalones.classList.toggle("hidden", !redsysAutoSalones);
+            // Con Redsys automático el cobro solo se marca cuando llega el pago real del banco (no a mano)
+            document.getElementById("btnPayFullPendingSalones")?.classList.toggle("hidden", !!redsysAutoSalones);
         }
         if (lblDescSalones) {
             lblDescSalones.innerText = manualSalones ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";
@@ -1591,6 +1600,7 @@
 
             // [NEW] Load Incluido
             document.getElementById("evt-incluido").checked = existing.detalles?.incluido === true;
+            { const sc = document.getElementById("evt-salon-sincargo"); if (sc) sc.checked = existing.detalles?.salonSinCargo === true; }
             toggleIncluido();
 
             // READ ONLY / NEXUS GROUPS CHECK
@@ -1762,6 +1772,7 @@
 
             // [NEW] Reset Incluido
             document.getElementById("evt-incluido").checked = false;
+            { const sc = document.getElementById("evt-salon-sincargo"); if (sc) sc.checked = false; }
             toggleIncluido();
         }
 
@@ -1984,7 +1995,8 @@
             if (rowTotal) {
                 const conc = (row.querySelector(".row-concept") || row.querySelector("input[type='text']"))?.value || "";
                 const isRental = /^alquiler sal/i.test(conc.trim());
-                if (isRental && sub === 0) {
+                const sinCargoMarcado = !!document.getElementById("evt-salon-sincargo")?.checked;
+                if (isRental && sub === 0 && sinCargoMarcado) {
                     rowTotal.innerHTML = '<span class="text-emerald-700 font-bold">Sin cargo</span>';
                 } else {
                     rowTotal.innerText = window.MesaChef.formatEuroValue(sub) + " €";
@@ -2008,6 +2020,18 @@
         if (isRte) {
             updateRentalPrice();
         }
+    };
+
+    window.toggleSalonSinCargo = function () {
+        const on = !!document.getElementById("evt-salon-sincargo")?.checked;
+        document.querySelectorAll("#services-list tr").forEach(row => {
+            const conc = (row.querySelector(".row-concept") || row.querySelector("input[type='text']"))?.value || "";
+            if (!/^alquiler sal/i.test(conc.trim())) return;
+            const priceInput = row.querySelector(".row-price");
+            if (priceInput && on) priceInput.value = "";
+        });
+        if (!on && typeof updateRentalPrice === "function") updateRentalPrice();
+        calcTotal();
     };
 
     window.toggleIncluido = function () {
@@ -2090,7 +2114,9 @@
             const udsInput = mainRow.querySelector(".row-uds");
             if (priceInput) {
                 const currentPrice = window.MesaChef.parseEuroInput(priceInput.value);
-                if (forceUpdateConcept || currentPrice === 0 || !priceInput.value) {
+                if (!isRte && document.getElementById("evt-salon-sincargo")?.checked) {
+                    priceInput.value = ""; // salón sin cargo marcado por el comercial
+                } else if (forceUpdateConcept || currentPrice === 0 || !priceInput.value) {
                     priceInput.value = price ? window.MesaChef.formatEuroValue(price) : "";
                 }
             }
@@ -2252,6 +2278,25 @@
             return;
         }
 
+        // Alquiler del salón a 0 € sin decidir: preguntar al comercial
+        {
+            const scBox = document.getElementById("evt-salon-sincargo");
+            const incluidoChk = document.getElementById("evt-incluido")?.checked;
+            if (scBox && !scBox.checked && !incluidoChk && !isRestauranteStyle(salon)) {
+                const rentalRow = Array.from(document.querySelectorAll("#services-list tr")).find(row => {
+                    const c = (row.querySelector(".row-concept") || row.querySelector("input[type='text']"))?.value || "";
+                    return /^alquiler sal/i.test(c.trim());
+                });
+                const pInput = rentalRow?.querySelector(".row-price");
+                if (rentalRow && !window.MesaChef.parseEuroInput(pInput?.value)) {
+                    const ok = confirm("⚠️ El alquiler del salón está a 0 €.\n\n¿El salón es SIN CARGO para este cliente?\n\nAceptar = marcar \"Salón sin cargo\" y guardar.\nCancelar = volver a la ficha para poner el precio.");
+                    if (!ok) { pInput?.focus(); return; }
+                    scBox.checked = true;
+                    calcTotal();
+                }
+            }
+        }
+
         const payload = {
             hotel: getActiveHotel(),
             fecha: document.getElementById("evt-fecha").value,
@@ -2332,11 +2377,8 @@
         });
 
         // Salón sin cargo: hay línea de alquiler a 0 € (no aplica a restaurante ni a paquetes incluidos)
-        {
-            const rentals = visibleServicios.filter(x => /^alquiler sal/i.test(String(x.concepto || "").trim()));
-            payload.detalles.salonSinCargo = !payload.detalles.incluido && !isRestauranteStyle(payload.salon)
-                && (rentals.length === 0 || rentals.every(x => !x.precio));
-        }
+        // Salón sin cargo: lo marca el comercial (no se deduce del precio)
+        payload.detalles.salonSinCargo = !!document.getElementById("evt-salon-sincargo")?.checked;
 
         // MERGE: Keep invisible services from other dates, replace visible ones
         const baseViewDate = oldViewDate || oldEventDate;

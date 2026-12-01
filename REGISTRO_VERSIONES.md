@@ -13,13 +13,55 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.21`
+- **Versión:** `v10.7.28`
 - **Última Actualización:** 01/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.28] - 01/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: tarjeta del planning más limpia (sin cargo / pago)
+
+### [v10.7.27] - 01/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: aviso al guardar con alquiler a 0 € sin marcar sin cargo
+
+### [v10.7.26] - 01/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: 'Salón sin cargo' lo marca el comercial
+
+### [v10.7.25] - 01/12/2026
+- **Módulos:** salones restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Señal/Fianza Cobrada solo manual en modo Eurocaja; con Redsys la marca el pago real
+
+### [v10.7.24] - 01/12/2026
+- **Módulos:** paygold
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: modal con el mismo aspecto en Salones
+
+### [v10.7.23] - 01/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: búsqueda por teléfono con o sin espacios y por nº de reserva
+
+### [v10.7.22] - 01/12/2026
+- **Módulos:** restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante: lista de enlaces enviados desde el servidor (incluye anteriores)
 
 ### [v10.7.21] - 01/12/2026
 - **Módulos:** restaurante

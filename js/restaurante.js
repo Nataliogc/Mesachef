@@ -627,6 +627,9 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
             ref_.get().then(snap => {
               const cur = snap.exists ? snap.data() : {};
               const paid = ["pagado", "fianza_cobrada", "pago_parcial", "garantizado"].includes(cur.paygoldStatus);
+              // El servidor ya anota la lista de enlaces (incluidos los anteriores); aquí solo se asegura el estado
+              const envios = Array.isArray(cur.paygoldEnvios) ? cur.paygoldEnvios : [];
+              if (envios.some(e => e && e.order === lastSent.order)) { renderPaygoldInfoRte(Object.assign({ id: docId }, cur)); return; }
               const upd = { paygoldLink: res.paymentUrl, paygoldLastSent: lastSent, paygoldEnvios: firebase.firestore.FieldValue.arrayUnion(lastSent) };
               if (!paid) upd.paygoldStatus = "enlace_enviado";
               return ref_.update(upd).then(() => renderPaygoldInfoRte(Object.assign({ id: docId }, cur, upd, { paygoldEnvios: [...(cur.paygoldEnvios || []), lastSent] })));
@@ -2107,6 +2110,8 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
     }
     if (btnGenRedsysRte) {
         btnGenRedsysRte.classList.toggle("hidden", !redsysAutoRte);
+            // Con Redsys automático el cobro solo se marca cuando llega el pago real del banco (no a mano)
+            document.getElementById("btnPayFullPendingRte")?.classList.toggle("hidden", !!redsysAutoRte);
     }
     if (lblDescRte) {
         lblDescRte.innerText = manualRte ? "Enlace PayGold generado en Eurocaja" : "Enlace de Pago PayGold Redsys";

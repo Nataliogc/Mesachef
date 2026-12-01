@@ -156,6 +156,11 @@
 
             const modalHtml = `
             <div id="modalGenerarPaygoldRedsys" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-fadeIn">
+                <style>
+                    /* Aísla el modal de los estilos generales de cada página (p. ej. Salones pone label en mayúsculas e inputs al 100%) */
+                    #modalGenerarPaygoldRedsys label { font-size: inherit; font-weight: inherit; color: inherit; text-transform: none; margin-bottom: 0; }
+                    #modalGenerarPaygoldRedsys input[type="radio"], #modalGenerarPaygoldRedsys input[type="checkbox"] { width: 1rem; height: 1rem; padding: 0; flex: none; border-radius: revert; }
+                </style>
                 <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 transform transition-all my-auto">
                     <!-- CABECERA -->
                     <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">

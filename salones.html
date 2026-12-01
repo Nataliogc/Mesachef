@@ -141,7 +141,7 @@
                         <div class="flex flex-col leading-none">
                             <h1 class="text-slate-800 font-bold text-lg tracking-tight">MesaChef</h1>
                             <span
-                                class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.21</span>
+                                class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.28</span>
                         </div>
                     </div>
 
@@ -460,6 +460,10 @@
                         <div>
                             <div class="flex justify-between items-center mb-1">
                                 <label class="text-[10px] uppercase font-bold text-gray-500">Servicios</label>
+                                <label for="evt-salon-sincargo" class="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-sky-700 normal-case" style="text-transform:none;margin:0" title="Lo decide el comercial: el alquiler del salón no se cobra">
+                                    <input type="checkbox" id="evt-salon-sincargo" onchange="toggleSalonSinCargo()" class="rounded border-gray-300 text-sky-600" style="width:1rem;height:1rem;padding:0">
+                                    🏛 Salón sin cargo
+                                </label>
                                 <div class="text-right font-bold text-sm">Total: <span id="evt-total"
                                         class="text-blue-600">0.00 €</span></div>
                             </div>
@@ -573,10 +577,10 @@
     <script src="js/firebase-init.js"></script>
     <script src="js/app-common.js?v=10.3.13"></script>
     <script src="js/eventLocation.js?v=10.5.0"></script>
-    <script src="js/paygold-service.js?v=10.7.15"></script>
+    <script src="js/paygold-service.js?v=10.7.24"></script>
     <script src="js/paygold-session.js?v=10.7.15"></script>
     <script src="js/printNotes.js?v=10.7.5"></script>
-    <script src="js/salones.js?v=10.7.17"></script>
+    <script src="js/salones.js?v=10.7.28"></script>
 </body>
 
 </html>
