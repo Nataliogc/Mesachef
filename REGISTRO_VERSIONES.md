@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.17`
-- **Última Actualización:** 30/11/2026
+- **Versión:** `v10.7.18`
+- **Última Actualización:** 01/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.18] - 01/12/2026
+- **Módulos:** sw
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Fuerza renovación de la app instalada (service worker)
 
 ### [v10.7.17] - 30/11/2026
 - **Módulos:** salones
