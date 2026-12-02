@@ -5,6 +5,11 @@
 
 const { onRequest } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
+const { defineSecret } = require('firebase-functions/params');
+
+// Clave Redsys de Cumbria: solo como secreto de Firebase (nunca escrita en el código).
+// firebase functions:secrets:set REDSYS_SECRET_KEY_CUMBRIA --project mesa-chef-prod
+const redsysSecretCumbria = defineSecret('REDSYS_SECRET_KEY_CUMBRIA');
 const admin = require('firebase-admin');
 const {
   decodeMerchantParameters,
@@ -62,7 +67,7 @@ async function findDocInCollection(collectionName, candidates) {
  * Webhook HTTP central para notificaciones online de Redsys / PayGold Eurocaja
  * URL oficial: https://europe-west1-mesa-chef-prod.cloudfunctions.net/redsysWebhook
  */
-exports.redsysWebhook = onRequest({ cors: true, invoker: 'public' }, async (req, res) => {
+exports.redsysWebhook = onRequest({ cors: true, invoker: 'public', secrets: [redsysSecretCumbria] }, async (req, res) => {
   // Manejo de peticiones GET para comprobación de salud / estado
   if (req.method === 'GET') {
     return res.status(200).json({
@@ -107,7 +112,11 @@ exports.redsysWebhook = onRequest({ cors: true, invoker: 'public' }, async (req,
 
     // 2. Comprobar firma si la clave secreta está configurada
     const cumbriaFuc = '168271567';
-    const cumbriaKey = 'T4o7OH9D6UTSo9B9xr2iRaP6I+7s4U8D';
+    const cumbriaKey = String(redsysSecretCumbria.value() || '').trim();
+    if (merchantCode === cumbriaFuc && !cumbriaKey) {
+      console.error('[PayGold Webhook] Falta el secreto REDSYS_SECRET_KEY_CUMBRIA: no se acepta el aviso sin verificar la firma.');
+      return res.status(503).send('Servicio sin configurar');
+    }
     const secretKeyToUse = (merchantCode === cumbriaFuc) ? cumbriaKey : (REDSYS_SECRET_KEY || null);
 
     if (secretKeyToUse) {

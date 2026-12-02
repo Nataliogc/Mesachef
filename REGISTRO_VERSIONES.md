@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.29`
+- **Versión:** `v10.7.30`
 - **Última Actualización:** 01/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.30] - 01/12/2026
+- **Módulos:** functions (webhook PayGold)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - PayGold: la clave Redsys de Cumbria deja de estar en el código del webhook y se lee de un secreto de Firebase
 
 ### [v10.7.29] - 01/12/2026
 - **Módulos:** salones
