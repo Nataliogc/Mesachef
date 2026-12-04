@@ -5,7 +5,9 @@
  *   se quedan con el sistema antiguo (enlace manual de Eurocaja 168355840 y su
  *   receptor antiguo). No se toca nada.
  * - Participantes nuevos (o antiguos sin enlace): botón "Generar enlace Redsys",
- *   igual que restaurante y salones, en Cumbria y en Guadiana.
+ *   igual que restaurante y salones, en los hoteles de GE_NEW_SYSTEM.
+ * - Guadiana: mientras su PayGold nuevo no esté en real, Grandes Eventos sigue
+ *   como antes (enlace manual de Eurocaja) para todos los participantes.
  *   Pedido Redsys con la reserva delante: GE-953375 -> 953375MESA01.
  */
 (function () {
@@ -14,6 +16,10 @@
     // Fecha desde la que todo participante nuevo usa el sistema nuevo
     const NEW_SYSTEM_SINCE = new Date(2026, 10, 30); // 30/11/2026
     const NEW_FUC = { cumbria: '168271567-001', guadiana: '168381036-001' };
+    // Hoteles con el sistema nuevo en Grandes Eventos. Guadiana: poner true cuando su PayGold pase a real.
+    // (Para probar en Guadiana: añadir ?paygoldTest=1 a la dirección.)
+    const GE_NEW_SYSTEM = { cumbria: true, guadiana: false };
+    const testMode = () => { try { return /[?&]paygoldTest=1\b/.test(window.location.search); } catch (_) { return false; } };
     const $ = id => document.getElementById(id);
 
     function hotelKey() {
@@ -39,8 +45,8 @@
 
     function applyMode() {
         if (!$('sectionGuadianaPaygold')) return;
-        const legacy = isLegacyParticipant();
         const hk = hotelKey();
+        const legacy = !(GE_NEW_SYSTEM[hk] || testMode()) || isLegacyParticipant();
         show($('geLegacyHelpers'), legacy);
         show($('geLegacyWebhook'), legacy);
         show($('geLegacyTpvLink'), legacy);

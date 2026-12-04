@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.30`
-- **Última Actualización:** 01/12/2026
+- **Versión:** `v10.7.31`
+- **Última Actualización:** 04/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.31] - 04/12/2026
+- **Módulos:** grandes-eventos
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Grandes Eventos: en Guadiana vuelve el enlace manual de Eurocaja hasta que su PayGold pase a real
 
 ### [v10.7.30] - 01/12/2026
 - **Módulos:** functions (webhook PayGold)
