@@ -1560,6 +1560,8 @@
             if ($('pCardExpiry')) $('pCardExpiry').value = participant.cardExpiry || '';
             if ($('pCardBrand')) $('pCardBrand').value = participant.cardBrand || 'Visa';
             if ($('pPaygoldLink')) $('pPaygoldLink').value = participant.paygoldLink || '';
+            // Enlace generado con el sistema nuevo (el servidor guarda paygoldEnvios / paygoldLastSent)
+            modal.dataset.paygoldNew = ((Array.isArray(participant.paygoldEnvios) && participant.paygoldEnvios.length) || participant.paygoldLastSent) ? '1' : '';
 
             const btnCancel = $('btnShowCancel');
             if (participant.estado && participant.estado.startsWith('anulado')) {
@@ -1594,6 +1596,7 @@
             if ($('pCardExpiry')) $('pCardExpiry').value = '';
             if ($('pCardBrand')) $('pCardBrand').value = 'Visa';
             if ($('pPaygoldLink')) $('pPaygoldLink').value = '';
+            modal.dataset.paygoldNew = '';
         }
 
         // [FIX] Set Default Date to Today

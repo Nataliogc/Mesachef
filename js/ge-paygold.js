@@ -1,13 +1,15 @@
 /**
  * MesaChef · Grandes Eventos · PayGold con el sistema nuevo (TPV central)
  * ─────────────────────────────────────────────────────────────────────────────
- * - Participantes CREADOS ANTES del cambio y con algo en el campo de enlace:
- *   se quedan con el sistema antiguo (enlace manual de Eurocaja 168355840 y su
- *   receptor antiguo). No se toca nada.
- * - Participantes nuevos (o antiguos sin enlace): botón "Generar enlace Redsys",
- *   igual que restaurante y salones, en los hoteles de GE_NEW_SYSTEM.
- * - Guadiana: mientras su PayGold nuevo no esté en real, Grandes Eventos sigue
- *   como antes (enlace manual de Eurocaja) para todos los participantes.
+ * - Participantes a los que ya se envió un enlace con el sistema antiguo
+ *   (enlace manual de Eurocaja 168355840 y su receptor antiguo): no se toca nada.
+ *     · Cumbria: con enlace y creados antes del 30/11/2026.
+ *     · Guadiana: con enlace manual o estado "Enlace enviado"/"Pagado" sin enlaces
+ *       del sistema nuevo (desde v10.7.32, 09/12/2026).
+ * - El resto (nuevos, o antiguos a los que no se envió enlace): botón
+ *   "Generar enlace Redsys", igual que restaurante y salones.
+ * - Guadiana mientras Redsys lo tenga en PRUEBAS: el servidor solo deja generar
+ *   enlaces al propietario (y emails de prueba); al resto le sale "modo pruebas".
  *   Pedido Redsys con la reserva delante: GE-953375 -> 953375MESA01.
  */
 (function () {
@@ -16,9 +18,9 @@
     // Fecha desde la que todo participante nuevo usa el sistema nuevo
     const NEW_SYSTEM_SINCE = new Date(2026, 10, 30); // 30/11/2026
     const NEW_FUC = { cumbria: '168271567-001', guadiana: '168381036-001' };
-    // Hoteles con el sistema nuevo en Grandes Eventos. Guadiana: poner true cuando su PayGold pase a real.
+    // Hoteles con el sistema nuevo en Grandes Eventos.
     // (Para probar en Guadiana: añadir ?paygoldTest=1 a la dirección.)
-    const GE_NEW_SYSTEM = { cumbria: true, guadiana: false };
+    const GE_NEW_SYSTEM = { cumbria: true, guadiana: true };
     const testMode = () => { try { return /[?&]paygoldTest=1\b/.test(window.location.search); } catch (_) { return false; } };
     const $ = id => document.getElementById(id);
 
@@ -34,7 +36,14 @@
     }
 
     function isLegacyParticipant() {
+        // Ya tiene enlaces generados con el sistema nuevo -> sistema nuevo
+        if ($('modalParticipant')?.dataset.paygoldNew === '1') return false;
         const link = ($('pPaygoldLink')?.value || '').trim();
+        if (hotelKey() === 'guadiana') {
+            // Enviado con el sistema antiguo (enlace manual de Eurocaja) -> no se toca
+            const status = $('pPaygoldStatus')?.value || '';
+            return !!link || status === 'enlace_enviado' || status === 'garantizado';
+        }
         if (!link) return false;                         // sin enlace -> sistema nuevo
         const created = parseCreatedAt($('pCreatedAt')?.value);
         if (!created) return true;                       // con enlace y sin fecha clara -> no tocar
@@ -83,6 +92,7 @@
             amount: pending,
             total: total || pending,
             onSuccess: (res) => {
+                if ($('modalParticipant')) $('modalParticipant').dataset.paygoldNew = '1';
                 if ($('pPaygoldLink') && res.paymentUrl) $('pPaygoldLink').value = res.paymentUrl;
                 const st = $('pPaygoldStatus');
                 if (st && [...st.options].some(o => o.value === 'enlace_enviado')) st.value = 'enlace_enviado';
