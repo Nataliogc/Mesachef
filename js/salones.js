@@ -382,12 +382,12 @@
                 const isRteRow = isRestauranteStyle(salon.name);
 
                 const isOddRow = index % 2 === 1;
-                const rowBg = isOddRow ? '#f0f5ff' : '#ffffff';
-                const nameCellBg = isRteRow ? 'bg-indigo-600 text-white' : (isOddRow ? 'bg-blue-50/60 text-slate-700' : 'bg-white text-slate-700');
+                const rowBg = isOddRow ? '#e8eef7' : '#ffffff';
+                const nameCellBg = isRteRow ? 'bg-indigo-600 text-white' : 'text-slate-700';
                 const salonDisplayName = salon.name;
 
-                html += `<div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: ${rowBg}; ${isLast ? '' : 'border-bottom: 1px solid #cbd5e1;'}">
-                    <div class="${nameCellBg} p-2 font-bold flex flex-col justify-center relative group transition-colors" style="border-right: 1px solid #cbd5e1;">
+                html += `<div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: ${rowBg}; ${isLast ? '' : 'border-bottom: 1px solid #e2e8f0;'}">
+                    <div class="${nameCellBg} p-2 font-bold flex flex-col justify-center relative group transition-colors" style="border-right: 1px solid #e2e8f0;${isRteRow ? '' : ' background-color: ' + rowBg + ';'}">
                         <span class="text-xs ${isRteRow ? 'text-white' : 'text-slate-800'}">${isRteRow ? '🍽️ ' : ''}${salonDisplayName}</span>
                         <span class="${isRteRow ? 'text-indigo-100' : 'text-slate-400'} font-normal mt-0.5 uppercase tracking-wider text-[9px]">Cap: ${salon.pax}</span>
                     </div>`;
@@ -417,7 +417,7 @@
                     } else {
                         // Past check
                         const isPast = dateStr < utils.toIsoDate(new Date());
-                        let cellBg = isPast ? '' : (isOddRow ? 'bg-blue-50/30' : 'bg-white');
+                        let cellBg = isPast ? '' : '';
                         if (isRteRow && !isPast) cellBg = "bg-indigo-50/30 bg-gradient-to-b from-indigo-100/20 to-transparent";
 
                         // Interaction Classes
@@ -437,7 +437,7 @@
                         // DATA ATTRIBUTES for easy reset
                         html += `<div id="${getCellId(hotel, salon.name, dateStr)}"
                                     data-salon="${safeName}" data-date="${dateStr}"
-                                    style="border-right: 1px solid #edf0f4;${isPast ? ' background-color: #eceef1;' : ''}" class="${cellBg} min-h-[120px] last:border-r-0 relative group grid grid-rows-2 gap-[1px]">
+                                    style="border-right: 1px solid #edf0f4;${isPast ? ' background-color: ' + (isOddRow ? '#dfe2e7' : '#eef0f3') + ';' : ''}" class="${cellBg} min-h-[120px] last:border-r-0 relative group grid grid-rows-2 gap-[1px]">
                                     
                                     <!-- Slot Mañana -->
                                     <div ${maOnClick}
