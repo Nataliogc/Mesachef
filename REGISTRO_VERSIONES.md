@@ -13,13 +13,20 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.33`
+- **Versión:** `v10.7.34`
 - **Última Actualización:** 11/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.34] - 11/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: líneas de la cuadrícula suavizadas (1px gris claro entre salones; líneas entre días casi invisibles)
+  - Salones: días pasados en gris neutro uniforme (celdas y cabecera), sin el tono azulado de filas alternas
 
 ### [v10.7.33] - 11/12/2026
 - **Módulos:** salones
