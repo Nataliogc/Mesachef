@@ -13,13 +13,20 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.31`
-- **Última Actualización:** 04/12/2026
+- **Versión:** `v10.7.33`
+- **Última Actualización:** 11/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.33] - 11/12/2026
+- **Módulos:** salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Salones: líneas de separación más visibles en la cuadrícula (2px gris entre salones, bajo la cabecera y junto a la columna de nombres; líneas entre días más marcadas)
+  - Service worker: caché renovada a `mesachef-matrix-v10.7.33` para que los equipos carguen el cambio
 
 ### [v10.7.31] - 04/12/2026
 - **Módulos:** grandes-eventos

@@ -351,7 +351,7 @@
         // TABLE LAYOUT
         let html = `
         <div style="display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
-            <div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: #f8fafc; border-bottom: 2px solid #e2e8f0;">
+            <div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: #f8fafc; border-bottom: 2px solid #94a3b8;">
                 <div class="py-2 px-2 font-bold text-slate-500 text-xs tracking-wide uppercase flex items-center justify-center border-r border-slate-200">SALA</div>
                 ${dates.map(d => {
             const dias = ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"];
@@ -386,8 +386,8 @@
                 const nameCellBg = isRteRow ? 'bg-indigo-600 text-white' : (isOddRow ? 'bg-blue-50/60 text-slate-700' : 'bg-white text-slate-700');
                 const salonDisplayName = salon.name;
 
-                html += `<div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: ${rowBg}; ${isLast ? '' : 'border-bottom: 1px solid #e2e8f0;'}">
-                    <div class="${nameCellBg} p-2 font-bold flex flex-col justify-center border-r border-slate-100 relative group transition-colors">
+                html += `<div style="display: grid; grid-template-columns: 200px repeat(7, 1fr); background: ${rowBg}; ${isLast ? '' : 'border-bottom: 2px solid #94a3b8;'}">
+                    <div class="${nameCellBg} p-2 font-bold flex flex-col justify-center relative group transition-colors" style="border-right: 2px solid #94a3b8;">
                         <span class="text-xs ${isRteRow ? 'text-white' : 'text-slate-800'}">${isRteRow ? '🍽️ ' : ''}${salonDisplayName}</span>
                         <span class="${isRteRow ? 'text-indigo-100' : 'text-slate-400'} font-normal mt-0.5 uppercase tracking-wider text-[9px]">Cap: ${salon.pax}</span>
                     </div>`;
@@ -410,7 +410,7 @@
 
                     if (isBlocked) {
                         html += `<div id="${getCellId(hotel, salon.name, dateStr)}"
-                                    class="bg-red-50 hover:bg-red-100 border-r border-slate-100 last:border-r-0 transition p-1 relative flex flex-col items-center justify-center group cursor-not-allowed" title="${blockReason}">
+                                    style="border-right: 1px solid #cbd5e1;" class="bg-red-50 hover:bg-red-100 last:border-r-0 transition p-1 relative flex flex-col items-center justify-center group cursor-not-allowed" title="${blockReason}">
                                     <span class="text-lg">🔒</span>
                                     <span class="text-[9px] text-red-600 font-bold uppercase mt-1 text-center leading-tight">${blockReason}</span>
                                </div>`;
@@ -437,7 +437,7 @@
                         // DATA ATTRIBUTES for easy reset
                         html += `<div id="${getCellId(hotel, salon.name, dateStr)}"
                                     data-salon="${safeName}" data-date="${dateStr}"
-                                    class="${cellBg} min-h-[120px] border-r border-slate-100 last:border-r-0 relative group grid grid-rows-2 gap-[1px]">
+                                    style="border-right: 1px solid #cbd5e1;" class="${cellBg} min-h-[120px] last:border-r-0 relative group grid grid-rows-2 gap-[1px]">
                                     
                                     <!-- Slot Mañana -->
                                     <div ${maOnClick}
