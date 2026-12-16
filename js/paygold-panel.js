@@ -26,13 +26,15 @@
     if (!data || o.hide) { box.className = 'hidden'; box.innerHTML = ''; box.dataset.cobrado = '0'; return; }
     const d = data;
     const st = d.paygoldStatus || 'pendiente';
-    const ui = STATES[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
+    let ui = STATES[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
     const pagos = Array.isArray(d.pagos) ? d.pagos.filter(p => p && (p.orderId || p.importe)) : [];
     const lr = d.paygoldLastResult || null;
     const deniedOrder = (d.paygoldLastError && lr && Number(lr.code) >= 100) ? String(lr.order || '') : '';
     const cobros = pagos.filter(p => !(deniedOrder && String(p.orderId) === deniedOrder));
     const cobrado = Math.max(Number(o.cobrado || 0), cobros.reduce((a, p) => a + (Number(p.importe) || 0), 0));
     const total = Number(o.total || 0);
+    // Si la reserva se ha ampliado después de cobrar, ya no está pagada del todo
+    if (['pagado','fianza_cobrada','garantizado'].includes(st) && total > 0 && cobrado > 0 && total - cobrado > 0.005) ui = STATES.pago_parcial;
     let envios = Array.isArray(d.paygoldEnvios) ? d.paygoldEnvios.slice() : [];
     if (!envios.length && d.paygoldLastSent) envios = [d.paygoldLastSent];
     const byDateDesc = (k) => (a, b) => String((b && b[k]) || '').localeCompare(String((a && a[k]) || ''));
@@ -47,8 +49,8 @@
       if (deniedOrder && String(e.order) === deniedOrder) return '<span class="text-red-700 font-bold">Denegado</span>';
       return '<span class="text-emerald-700 font-bold">Pagado</span>';
     };
-    const rowsEnv = envios.map(e => `<tr><td class="pr-3">${esc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${esc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + esc(fmt(e.expiresAt)) : ''}</td><td>${estadoEnvio(e)}</td></tr>`).join('');
-    const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${esc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${esc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${esc(card(p))}</td></tr>`).join('');
+    const rowsEnv = envios.map(e => `<tr><td class="whitespace-nowrap pr-3">${esc(fmt(e.sentAt))}</td><td class="whitespace-nowrap pr-3 font-mono">${esc(e.order)}</td><td class="whitespace-nowrap pr-3 text-right">${eur(e.amount)}</td><td class="whitespace-nowrap pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + esc(new Date(e.expiresAt).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})) : ''}</td><td class="whitespace-nowrap">${estadoEnvio(e)}</td></tr>`).join('');
+    const rowsCob = cobrosOrd.map(p => `<tr><td class="whitespace-nowrap pr-3">${esc(fmt(p.fecha))}</td><td class="whitespace-nowrap pr-3 font-mono">${esc(p.orderId || '')}</td><td class="whitespace-nowrap pr-3 text-right">${eur(p.importe)}</td><td class="whitespace-nowrap">${esc(card(p))}</td></tr>`).join('');
     box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1];
     box.dataset.cobrado = String(cobrado);
     box.innerHTML = `
@@ -61,10 +63,10 @@
           ${d.paygoldLink ? `<button type="button" data-pg-copy class="underline font-bold">Copiar último enlace</button>` : ''}
         </div>
       </div>
-      <div class="px-2 py-1.5 grid md:grid-cols-2 gap-3 bg-white/60 border-t border-black/5">
-        <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5" style="text-transform:uppercase">Enlaces enviados</div>
+      <div class="px-2 py-1.5 grid md:grid-cols-5 gap-3 bg-white/60 border-t border-black/5">
+        <div class="md:col-span-3"><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5" style="text-transform:uppercase">Enlaces enviados</div>
           ${rowsEnv ? `<table class="w-full"><tbody>${rowsEnv}</tbody></table>` : '<div class="opacity-60">Ningún enlace enviado.</div>'}</div>
-        <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5" style="text-transform:uppercase">Cobros recibidos</div>
+        <div class="md:col-span-2"><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5" style="text-transform:uppercase">Cobros recibidos</div>
           ${rowsCob ? `<table class="w-full"><tbody>${rowsCob}</tbody></table>` : '<div class="opacity-60">Sin cobros registrados.</div>'}</div>
       </div>`;
     const btn = box.querySelector('[data-pg-copy]');

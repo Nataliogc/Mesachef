@@ -13,13 +13,26 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.37`
+- **Versión:** `v10.7.39`
 - **Última Actualización:** 16/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.39] - 16/12/2026
+- **Módulos:** panel de pagos PayGold
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Caducidad de los enlaces: se muestra la hora real de caducidad en Redsys (p. ej. 19/12 23:59) en vez de una hora más (20/12 00:59)
+
+### [v10.7.38] - 16/12/2026
+- **Módulos:** restaurante, salones, grandes eventos (panel de pagos PayGold)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Panel de pagos: si la reserva se amplía después de cobrar, el estado pasa a "Pago parcial recibido" en vez de "Pagado"
+  - Panel de pagos: columna de enlaces más ancha y filas sin saltos de línea
 
 ### [v10.7.37] - 16/12/2026
 - **Módulos:** restaurante, salones (generar enlace PayGold)

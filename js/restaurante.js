@@ -23,12 +23,14 @@ function renderPaygoldInfoRte(data) {
   const eur = (n) => (Number(n) || 0).toFixed(2).replace('.', ',') + ' €';
   const fmt = (iso) => { try { return new Date(iso).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch (e) { return ''; } };
   const st = d.paygoldStatus || 'pendiente';
-  const ui = PAYGOLD_STATE_UI[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
+  let ui = PAYGOLD_STATE_UI[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
   const pagos = Array.isArray(d.pagos) ? d.pagos.filter(p => p && (p.orderId || p.importe)) : [];
   const denied = (d.paygoldLastError && d.paygoldLastResult) ? String(d.paygoldLastResult.order || '') : '';
   const cobros = pagos.filter(p => !(denied && String(p.orderId) === denied && Number(d.paygoldLastResult.code) >= 100));
   const cobrado = Math.max(Number(d.fianzaPagada || 0), cobros.reduce((a, p) => a + (Number(p.importe) || 0), 0));
   const total = Number(d.total || d.totalReserva || 0);
+  // Si la reserva se ha ampliado después de cobrar, ya no está pagada del todo
+  if (['pagado','fianza_cobrada','garantizado'].includes(st) && total > 0 && cobrado > 0 && total - cobrado > 0.005) ui = PAYGOLD_STATE_UI.pago_parcial;
   let envios = Array.isArray(d.paygoldEnvios) ? d.paygoldEnvios.slice() : [];
   if (!envios.length && d.paygoldLastSent) envios = [d.paygoldLastSent];
   const byDateDesc = (k) => (a, b) => String((b && b[k]) || '').localeCompare(String((a && a[k]) || ''));
@@ -43,8 +45,8 @@ function renderPaygoldInfoRte(data) {
     if (denied && String(e.order) === denied && Number(d.paygoldLastResult.code) >= 100) return '<span class="text-red-700 font-bold">Denegado</span>';
     return '<span class="text-emerald-700 font-bold">Pagado</span>';
   };
-  const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + paygoldEsc(fmt(e.expiresAt)) : ''}</td><td>${envioEstado(e)}</td></tr>`).join('');
-  const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(card(p))}</td></tr>`).join('');
+  const rowsEnv = envios.map(e => `<tr><td class="whitespace-nowrap pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="whitespace-nowrap pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="whitespace-nowrap pr-3 text-right">${eur(e.amount)}</td><td class="whitespace-nowrap pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + paygoldEsc(new Date(e.expiresAt).toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'UTC'})) : ''}</td><td class="whitespace-nowrap">${envioEstado(e)}</td></tr>`).join('');
+  const rowsCob = cobrosOrd.map(p => `<tr><td class="whitespace-nowrap pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="whitespace-nowrap pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="whitespace-nowrap pr-3 text-right">${eur(p.importe)}</td><td class="whitespace-nowrap">${paygoldEsc(card(p))}</td></tr>`).join('');
   box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1] + (isIncl && !hasHistory ? ' hidden' : '');
   box.dataset.cobrado = String(cobrado);
   box.innerHTML = `
@@ -57,10 +59,10 @@ function renderPaygoldInfoRte(data) {
         ${d.paygoldLink ? '<button type="button" id="btnCopyPaygoldLinkRte" class="underline font-bold">Copiar último enlace</button>' : ''}
       </div>
     </div>
-    <div class="px-2 py-1.5 grid md:grid-cols-2 gap-3 bg-white/60">
-      <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Enlaces enviados</div>
+    <div class="px-2 py-1.5 grid md:grid-cols-5 gap-3 bg-white/60">
+      <div class="md:col-span-3"><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Enlaces enviados</div>
         ${rowsEnv ? `<table class="w-full"><tbody>${rowsEnv}</tbody></table>` : '<div class="opacity-60">Ningún enlace enviado desde MesaChef.</div>'}</div>
-      <div><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Cobros recibidos</div>
+      <div class="md:col-span-2"><div class="font-bold uppercase text-[9px] opacity-70 mb-0.5">Cobros recibidos</div>
         ${rowsCob ? `<table class="w-full"><tbody>${rowsCob}</tbody></table>` : '<div class="opacity-60">Sin cobros registrados.</div>'}</div>
     </div>`;
   const btn = document.getElementById('btnCopyPaygoldLinkRte');
