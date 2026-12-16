@@ -31,14 +31,20 @@ function renderPaygoldInfoRte(data) {
   const total = Number(d.total || d.totalReserva || 0);
   let envios = Array.isArray(d.paygoldEnvios) ? d.paygoldEnvios.slice() : [];
   if (!envios.length && d.paygoldLastSent) envios = [d.paygoldLastSent];
+  const byDateDesc = (k) => (a, b) => String((b && b[k]) || '').localeCompare(String((a && a[k]) || ''));
+  envios.sort(byDateDesc('sentAt'));
+  const cobrosOrd = cobros.slice().sort(byDateDesc('fecha'));
+  const card = (p) => String(p.tarjeta || p.metodo || '').replace(/\(\s*\)/g, '').replace(/[•\s]+$/, '').trim();
   const envioEstado = (e) => {
     const p = pagos.find(x => String(x.orderId) === String(e.order));
-    if (!p) return '<span class="text-amber-700 font-bold">Pendiente de pago</span>';
+    if (!p) return (e.expiresAt && Date.parse(e.expiresAt) < Date.now())
+      ? '<span class="text-slate-500 font-bold">Caducado</span>'
+      : '<span class="text-amber-700 font-bold">Pendiente de pago</span>';
     if (denied && String(e.order) === denied && Number(d.paygoldLastResult.code) >= 100) return '<span class="text-red-700 font-bold">Denegado</span>';
     return '<span class="text-emerald-700 font-bold">Pagado</span>';
   };
-  const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td>${envioEstado(e)}</td></tr>`).join('');
-  const rowsCob = cobros.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(p.tarjeta || p.metodo || '')}</td></tr>`).join('');
+  const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + paygoldEsc(fmt(e.expiresAt)) : ''}</td><td>${envioEstado(e)}</td></tr>`).join('');
+  const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(card(p))}</td></tr>`).join('');
   box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1] + (isIncl && !hasHistory ? ' hidden' : '');
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-current/10">

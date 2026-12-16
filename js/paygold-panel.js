@@ -35,6 +35,10 @@
     const total = Number(o.total || 0);
     let envios = Array.isArray(d.paygoldEnvios) ? d.paygoldEnvios.slice() : [];
     if (!envios.length && d.paygoldLastSent) envios = [d.paygoldLastSent];
+    const byDateDesc = (k) => (a, b) => String((b && b[k]) || '').localeCompare(String((a && a[k]) || ''));
+    envios.sort(byDateDesc('sentAt'));
+    const cobrosOrd = cobros.slice().sort(byDateDesc('fecha'));
+    const card = (p) => String(p.tarjeta || p.metodo || '').replace(/\(\s*\)/g, '').replace(/[•\s]+$/, '').trim();
     const estadoEnvio = (e) => {
       const p = pagos.find(x => String(x.orderId) === String(e.order));
       if (!p) return (e.expiresAt && Date.parse(e.expiresAt) < Date.now())
@@ -43,8 +47,8 @@
       if (deniedOrder && String(e.order) === deniedOrder) return '<span class="text-red-700 font-bold">Denegado</span>';
       return '<span class="text-emerald-700 font-bold">Pagado</span>';
     };
-    const rowsEnv = envios.map(e => `<tr><td class="pr-3">${esc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${esc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td>${estadoEnvio(e)}</td></tr>`).join('');
-    const rowsCob = cobros.map(p => `<tr><td class="pr-3">${esc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${esc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${esc(p.tarjeta || p.metodo || '')}</td></tr>`).join('');
+    const rowsEnv = envios.map(e => `<tr><td class="pr-3">${esc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${esc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + esc(fmt(e.expiresAt)) : ''}</td><td>${estadoEnvio(e)}</td></tr>`).join('');
+    const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${esc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${esc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${esc(card(p))}</td></tr>`).join('');
     box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1];
     box.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">

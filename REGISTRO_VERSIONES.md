@@ -13,13 +13,21 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.35`
-- **Última Actualización:** 11/12/2026
+- **Versión:** `v10.7.36`
+- **Última Actualización:** 16/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.36] - 16/12/2026
+- **Módulos:** restaurante, salones, grandes eventos (panel de pagos PayGold)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Pagos PayGold: enlaces enviados y cobros recibidos ordenados del más reciente al más antiguo
+  - Enlaces enviados: se muestra la fecha de caducidad de cada enlace; en el restaurante, los enlaces caducados sin cobrar salen como "Caducado"
+  - Cobros recibidos: la tarjeta ya no muestra "•••• ()" cuando Redsys no envía los dígitos
 
 ### [v10.7.35] - 11/12/2026
 - **Módulos:** salones

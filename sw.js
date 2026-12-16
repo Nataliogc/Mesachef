@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mesachef-matrix-v10.7.35';
+const CACHE_NAME = 'mesachef-matrix-v10.7.36';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
