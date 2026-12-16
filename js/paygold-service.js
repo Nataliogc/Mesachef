@@ -143,8 +143,15 @@
             const oldModal = document.getElementById('modalGenerarPaygoldRedsys');
             if (oldModal) oldModal.remove();
 
-            const defaultAmount = parseFloat(config.amount) || 0;
-            const totalReserva = parseFloat(config.total) || defaultAmount;
+            // Lo ya cobrado se descuenta: se propone lo que falta (fianza pendiente o, si ya está, el resto)
+            const cobradoPrevio = Math.max(0, parseFloat(config.paid) || 0);
+            const totalReserva = parseFloat(config.total) || parseFloat(config.amount) || 0;
+            const pendienteReserva = Math.max(0, Math.round((totalReserva - cobradoPrevio) * 100) / 100);
+            let defaultAmount = parseFloat(config.amount) || 0;
+            if (cobradoPrevio > 0) {
+                const fianzaRestante = Math.round((defaultAmount - cobradoPrevio) * 100) / 100;
+                defaultAmount = Math.min(fianzaRestante > 0 ? fianzaRestante : pendienteReserva, pendienteReserva);
+            }
             const refId = config.referenceId || ('RES-' + Date.now().toString().slice(-6));
             const clientName = config.customerName || 'Cliente';
             const phone = config.customerMobile || '';
@@ -204,8 +211,9 @@
                                 </div>
                             </div>
                             <div class="text-right">
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total / Pendiente</span>
-                                <span class="font-black text-emerald-700 block text-sm">${totalReserva.toFixed(2)} €</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">${cobradoPrevio > 0 ? 'Pendiente' : 'Total / Pendiente'}</span>
+                                <span class="font-black text-emerald-700 block text-sm">${(cobradoPrevio > 0 ? pendienteReserva : totalReserva).toFixed(2)} €</span>
+                                ${cobradoPrevio > 0 ? `<span class="text-[10px] text-slate-500 block">Total ${totalReserva.toFixed(2)} € · Cobrado ${cobradoPrevio.toFixed(2)} €</span>` : ''}
                                 <span class="text-[10px] text-slate-500">Hotel: ${hotelCfg.name}</span>
                             </div>
                         </div>
@@ -219,8 +227,8 @@
                                     <div class="flex items-center gap-2.5">
                                         <input type="radio" name="pg_amount_opt" id="optPgFianza" value="fianza" checked class="text-amber-500 focus:ring-amber-500">
                                         <div>
-                                            <span class="text-xs font-bold text-slate-800 block">Fianza / Señal Acordada</span>
-                                            <span class="text-[10px] text-slate-500">Importe fijado en la ficha</span>
+                                            <span class="text-xs font-bold text-slate-800 block">${cobradoPrevio > 0 ? 'Pendiente de cobro' : 'Fianza / Señal Acordada'}</span>
+                                            <span class="text-[10px] text-slate-500">${cobradoPrevio > 0 ? 'Descontado lo ya cobrado' : 'Importe fijado en la ficha'}</span>
                                         </div>
                                     </div>
                                     <span class="text-sm font-black text-slate-900 font-mono">${defaultAmount.toFixed(2)} €</span>

@@ -2967,6 +2967,7 @@
                 reservationDocId: window._salonesBookingId ? String(window._salonesBookingId) : "",
                 amount: senalVal || totalVal,
                 total: totalVal || senalVal,
+                paid: parseFloat(document.getElementById("paygoldInfoSalones")?.dataset.cobrado) || 0,
                 onSuccess: function (res) {
                     const elLink = document.getElementById("evt-paygold-link");
                     const elRef = document.getElementById("evt-paygold-ref");

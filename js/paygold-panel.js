@@ -23,7 +23,7 @@
     const box = document.getElementById(boxId);
     if (!box) return;
     const o = opts || {};
-    if (!data || o.hide) { box.className = 'hidden'; box.innerHTML = ''; return; }
+    if (!data || o.hide) { box.className = 'hidden'; box.innerHTML = ''; box.dataset.cobrado = '0'; return; }
     const d = data;
     const st = d.paygoldStatus || 'pendiente';
     const ui = STATES[st] || [st, 'bg-slate-50 border-slate-200 text-slate-600'];
@@ -50,6 +50,7 @@
     const rowsEnv = envios.map(e => `<tr><td class="pr-3">${esc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${esc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + esc(fmt(e.expiresAt)) : ''}</td><td>${estadoEnvio(e)}</td></tr>`).join('');
     const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${esc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${esc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${esc(card(p))}</td></tr>`).join('');
     box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1];
+    box.dataset.cobrado = String(cobrado);
     box.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
         <div class="font-bold">💳 Pagos · ${esc(ui[0])}</div>

@@ -15,7 +15,7 @@ function paygoldEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c
 function renderPaygoldInfoRte(data) {
   const box = document.getElementById('paygoldInfoRte');
   if (!box) return;
-  if (!data || !data.id && !data.referencia) { box.className = 'hidden'; box.innerHTML = ''; return; } // reserva nueva
+  if (!data || !data.id && !data.referencia) { box.className = 'hidden'; box.innerHTML = ''; box.dataset.cobrado = '0'; return; } // reserva nueva
   const incl = document.getElementById('checkServicioIncluido');
   const hasHistory = (Array.isArray(data.paygoldEnvios) && data.paygoldEnvios.length) || data.paygoldLastSent || (Array.isArray(data.pagos) && data.pagos.length);
   const isIncl = (incl && incl.checked) || data.incluido === true || data.servicioIncluido === true;
@@ -46,6 +46,7 @@ function renderPaygoldInfoRte(data) {
   const rowsEnv = envios.map(e => `<tr><td class="pr-3">${paygoldEsc(fmt(e.sentAt))}</td><td class="pr-3 font-mono">${paygoldEsc(e.order)}</td><td class="pr-3 text-right">${eur(e.amount)}</td><td class="pr-3 opacity-80" title="Caducidad del enlace">${e.expiresAt ? 'Caduca ' + paygoldEsc(fmt(e.expiresAt)) : ''}</td><td>${envioEstado(e)}</td></tr>`).join('');
   const rowsCob = cobrosOrd.map(p => `<tr><td class="pr-3">${paygoldEsc(fmt(p.fecha))}</td><td class="pr-3 font-mono">${paygoldEsc(p.orderId || '')}</td><td class="pr-3 text-right">${eur(p.importe)}</td><td>${paygoldEsc(card(p))}</td></tr>`).join('');
   box.className = 'mb-2 rounded-lg border text-[11px] ' + ui[1] + (isIncl && !hasHistory ? ' hidden' : '');
+  box.dataset.cobrado = String(cobrado);
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-current/10">
       <div class="font-bold">💳 Pagos · ${paygoldEsc(ui[0])}</div>
@@ -615,6 +616,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
         reservationDocId: document.getElementById("campoId")?.value || "",
         amount: fianzaVal || totalVal,
         total: totalVal || fianzaVal,
+        paid: parseFloat(document.getElementById("paygoldInfoRte")?.dataset.cobrado) || 0,
         onSuccess: (res) => {
           const elLink = document.getElementById("campoPaygoldLink");
           const elRef = document.getElementById("campoPaygoldRef");

@@ -13,13 +13,20 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.36`
+- **Versión:** `v10.7.37`
 - **Última Actualización:** 16/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.37] - 16/12/2026
+- **Módulos:** restaurante, salones (generar enlace PayGold)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Generar enlace PayGold: se descuenta lo ya cobrado; si la reserva se amplía (p. ej. de 10 € a 20 € con 10 € pagados) propone solo lo pendiente (10 €) y muestra Total · Cobrado · Pendiente
+  - Restaurante: casillas de adultos y niños más estrechas y de precio más anchas
 
 ### [v10.7.36] - 16/12/2026
 - **Módulos:** restaurante, salones, grandes eventos (panel de pagos PayGold)
