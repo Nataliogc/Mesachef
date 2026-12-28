@@ -1453,6 +1453,7 @@
         const lblNumRes = document.getElementById("lblEvtNumeroReserva");
         if (lblNumRes) lblNumRes.innerText = numeroReservaEvt;
 
+        window.PaygoldSaveGuard.open(existing ? existing.id : '', existing); // lo guardado al abrir
         if (existing) {
             // Si ya tenía referencia PayGold (enlaces enviados) se respeta tal cual
             if (elSalonesPayRef) elSalonesPayRef.value = existing.paygoldRef || existing.reservaId || ("EVT-" + numeroReservaEvt);
@@ -2502,7 +2503,10 @@
                     payload.salonOverride = payload.salon;
                 }
                 payload.updated_at = new Date().toISOString();
-                await db.collection("reservas_salones").doc(currentBookingId).set(payload, { merge: true });
+                // Un cobro puede haber confirmado el evento con la ficha abierta: usar el estado actual
+                const estadoSinTocar = window.PaygoldSaveGuard.estadoUntouched(currentBookingId, payload.estado);
+                await db.collection("reservas_salones").doc(currentBookingId).set(window.PaygoldSaveGuard.clean(currentBookingId, payload), { merge: true });
+                if (estadoSinTocar) payload.estado = window._resRegistry[currentBookingId]?.estado || payload.estado;
             } else {
                 // Create new
                 payload.created_at = new Date().toISOString();

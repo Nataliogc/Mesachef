@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.40`
+- **Versión:** `v10.7.41`
 - **Última Actualización:** 28/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.41] - 28/12/2026
+- **Módulos:** restaurante, salones
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Restaurante y Salones: guardar una ficha que se abrió antes de un cobro de Redsys ya no pisa el estado PayGold, el enlace, la tarjeta ni la confirmación de la reserva
 
 ### [v10.7.40] - 28/12/2026
 - **Módulos:** grandes eventos

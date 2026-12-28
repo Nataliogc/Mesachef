@@ -2186,6 +2186,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
     if (data) {
       // ... population logic ...
       document.getElementById("campoReferencia").value = data.referencia || data.id || "SIN REF";
+      window.PaygoldSaveGuard.open(data.id, data); // lo guardado al abrir: al grabar no se pisa un cobro posterior
       // Populate PayGold
       const elPayRef = document.getElementById("campoPaygoldRef");
       if (elPayRef) elPayRef.value = data.paygoldRef || data.referencia || ("RES-" + Date.now().toString().slice(-6));
@@ -2704,10 +2705,11 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
           payload.salonBookingId = window.state?.currentReserva?.salonBookingId || id.replace("salon_", "");
           payload._isFromSalones = true;
         }
-        if (payload.paygoldStatus === 'garantizado' && (!payload.fianzaPagada || payload.fianzaPagada === 0)) {
-        payload.fianzaPagada = payload.paygoldAmount || 0;
-      }
-      await db.collection("reservas_restaurante").doc(id).set(payload, { merge: true });
+        const estadoSinTocar = window.PaygoldSaveGuard.estadoUntouched(id, payload.estado);
+        const cambios = window.PaygoldSaveGuard.clean(id, payload);
+        // Solo al marcar el cobro a mano: si ya estaba cobrado, no se recalcula lo pagado
+        if (cambios.paygoldStatus === 'garantizado') cambios.fianzaPagada = payload.paygoldAmount || 0;
+        await db.collection("reservas_restaurante").doc(id).set(cambios, { merge: true });
 
         // 2-Way Sync to Salones
         if (payload.salonBookingId) {
@@ -2720,7 +2722,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
             if (payload.pax !== undefined) salonUpdate["detalles.pax_adultos"] = payload.pax;
             if (payload.ninos !== undefined) salonUpdate["detalles.pax_ninos"] = payload.ninos;
             if (payload.telefono) salonUpdate["contact.tel"] = payload.telefono;
-            if (payload.estado) salonUpdate.estado = payload.estado;
+            if (payload.estado && !estadoSinTocar) salonUpdate.estado = payload.estado;
             await db.collection("reservas_salones").doc(payload.salonBookingId).set(salonUpdate, { merge: true });
           } catch (eSal) {
             console.warn("Could not sync back to reservas_salones:", eSal);
