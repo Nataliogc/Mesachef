@@ -239,7 +239,7 @@
             <img src="Img/logo_mesa_chef.png" class="h-8 w-auto object-contain drop-shadow-sm" alt="MesaChef">
             <div class="flex flex-col leading-none">
               <h1 class="text-slate-800 font-bold text-lg tracking-tight">MesaChef</h1>
-              <span class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.39</span>
+              <span class="text-[10px] text-blue-600 font-bold uppercase tracking-widest -mt-0.5">Matrix v10.7.40</span>
             </div>
           </a>
           <div class="h-6 w-px bg-slate-200"></div>
@@ -828,6 +828,8 @@
                     <option value="pendiente">⏳ Pendiente de Pago</option>
                     <option value="enlace_enviado">📤 Enlace Enviado</option>
                     <option value="garantizado">✅ Pagado por PayGold</option>
+                    <option value="pago_parcial" disabled>🟢 Pago parcial</option>
+                    <option value="rechazado" disabled>❌ Pago denegado</option>
                   </select>
                 </div>
               </div>
@@ -1049,7 +1051,8 @@
       }
     });
   </script>
-  <script src="js/grandes-eventos-bundled.js?v=10.7.32"></script>
+  <script src="js/ge-merge.js?v=10.7.40"></script>
+  <script src="js/grandes-eventos-bundled.js?v=10.7.40"></script>
     <script src="js/paygold-service.js?v=10.7.24"></script>
     <script src="js/paygold-session.js?v=10.7.15"></script>
     <script src="js/ge-paygold.js?v=10.7.32"></script>

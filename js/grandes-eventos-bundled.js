@@ -150,6 +150,8 @@
             date = timestamp.toDate();
         } else if (timestamp instanceof Date) {
             date = timestamp;
+        } else if (typeof timestamp === 'string' && !isNaN(Date.parse(timestamp))) {
+            date = new Date(timestamp); // fecha escrita por el servidor de cobros
         } else {
             return "No disponible";
         }
@@ -304,6 +306,27 @@
             return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         }
 
+        async function fetchParticipant(id) {
+            if (!initAPI()) return null;
+            const doc = await participantesRef.doc(id).get();
+            return doc.exists ? { id: doc.id, ...doc.data() } : null;
+        }
+
+        // Guarda la ficha sobre los datos actuales, sin borrar un cobro que haya entrado mientras estaba abierta.
+        // Devuelve true si se ha conservado algún pago que no estaba en pantalla.
+        async function saveParticipantSafe(data, base, total) {
+            if (!initAPI()) throw new Error("Base de datos no inicializada");
+            const { id, ...fields } = data;
+            const ref = participantesRef.doc(id);
+            return db.runTransaction(async tx => {
+                const snap = await tx.get(ref);
+                if (!snap.exists) throw new Error("Participante no encontrado");
+                const update = window.GEMerge.buildUpdate(base, fields, snap.data(), total);
+                tx.update(ref, { ...update, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+                return update.pagos.length > fields.pagos.length;
+            });
+        }
+
         async function fetchSalonConfig() {
             if (!initAPI()) return null;
             try {
@@ -443,7 +466,7 @@
         }
 
         return {
-            initAPI, fetchEvents, fetchEventDetails, fetchParticipants, createEvent, updateEvent, saveParticipant, cancelParticipant, recoverParticipant, cancelEvent, fetchSalonConfig
+            initAPI, fetchEvents, fetchEventDetails, fetchParticipants, createEvent, updateEvent, saveParticipant, saveParticipantSafe, fetchParticipant, cancelParticipant, recoverParticipant, cancelEvent, fetchSalonConfig
         };
     })();
 
@@ -800,7 +823,7 @@
                 }
             } else {
                 state.modalPagos.forEach(pay => {
-                    if (!pay.authCode && !pay.order && (pay.source === 'paygold_manual' || String(pay.method || '').toLowerCase().includes('paygold'))) {
+                    if (!pay.authCode && !pay.order && !pay.orderId && !pay.autorizacion && (pay.source === 'paygold_manual' || String(pay.method || '').toLowerCase().includes('paygold'))) {
                         delete pay.method;
                         delete pay.source;
                     }
@@ -1406,7 +1429,7 @@
                 <td>${pendingDisplay}</td>
                 <td><button class="btn-action edit-p" data-id="${p.id}">Editar</button></td>
             `;
-            tr.querySelector('.edit-p').addEventListener('click', () => openParticipantModal(p));
+            tr.querySelector('.edit-p').addEventListener('click', () => openFreshParticipant(p));
             tbody.appendChild(tr);
         });
     }
@@ -1495,6 +1518,14 @@
             sel.style.backgroundColor = '#dcfce7';
             sel.style.borderColor = '#16a34a';
             sel.style.color = '#15803d';
+        } else if (val === 'pago_parcial') {
+            sel.style.backgroundColor = '#f0fdf4';
+            sel.style.borderColor = '#86efac';
+            sel.style.color = '#15803d';
+        } else if (val === 'rechazado') {
+            sel.style.backgroundColor = '#fef2f2';
+            sel.style.borderColor = '#ef4444';
+            sel.style.color = '#b91c1c';
         } else if (val === 'enlace_enviado') {
             sel.style.backgroundColor = '#eff6ff';
             sel.style.borderColor = '#3b82f6';
@@ -1506,11 +1537,36 @@
         }
     }
     
+    // Abre la ficha con los datos actuales (una lectura): el cobro puede haber entrado después de cargar la lista
+    async function openFreshParticipant(p) {
+        let fresh = null;
+        try { fresh = await API.fetchParticipant(p.id); } catch (e) { console.warn('No se pudo actualizar la ficha', e); }
+        if (fresh) {
+            const idx = state.participants.findIndex(x => x.id === p.id);
+            if (idx >= 0) state.participants[idx] = fresh;
+            renderParticipantsTable();
+            updateDashboard();
+        }
+        openParticipantModal(fresh || p);
+    }
+
+    function paygoldFormValues() {
+        return {
+            paygoldRef: $('pPaygoldRef')?.value || '',
+            paygoldStatus: $('pServicioIncluido')?.checked ? 'pendiente' : ($('pPaygoldStatus')?.value || 'pendiente'),
+            cardLast4: $('pCardLast4')?.value ? $('pCardLast4').value.replace(/\D/g, '').slice(-4) : '',
+            cardExpiry: $('pCardExpiry')?.value || '',
+            cardBrand: $('pCardBrand')?.value || 'Visa',
+            paygoldLink: $('pPaygoldLink')?.value || ''
+        };
+    }
+
     function openParticipantModal(participant = null) {
         const modal = $('modalParticipant');
         modal.classList.remove('hidden');
         if (participant) {
-            state.modalPagos = participant.pagos ? [...participant.pagos] : [];
+            state.modalPagos = (participant.pagos || []).map(x => ({ ...x }));
+            const savedParticipant = { ...participant }; // tal como está guardado, antes de completar el código GE-
             $('pId').value = participant.id;
             $('pName').value = participant.titular;
             $('pPhone').value = formatPhoneES(participant.telefono || '');
@@ -1554,14 +1610,21 @@
                 const effectivePaygoldStatus = participant.servicioIncluido
                     ? 'pendiente'
                     : (participant.paygoldStatus === 'garantizado' && !hasPaidWithPaygold(participant, rawPaid) ? 'pendiente' : (participant.paygoldStatus || 'pendiente'));
-                $('pPaygoldStatus').value = effectivePaygoldStatus;
+                const fullPrice = (parseInt(participant.adultos) || 0) * (parseFloat($('inputPriceAdult')?.value) || 0)
+                    + (parseInt(participant.ninos) || 0) * (parseFloat($('inputPriceChild')?.value) || 0);
+                $('pPaygoldStatus').value = window.GEMerge.displayStatus(effectivePaygoldStatus, rawPaid, fullPrice);
             }
             if ($('pCardLast4')) $('pCardLast4').value = participant.cardLast4 || '';
             if ($('pCardExpiry')) $('pCardExpiry').value = participant.cardExpiry || '';
-            if ($('pCardBrand')) $('pCardBrand').value = participant.cardBrand || 'Visa';
+            if ($('pCardBrand')) {
+                const brand = String(participant.cardBrand || 'Visa').toLowerCase();
+                const opt = [...$('pCardBrand').options].find(o => o.value.toLowerCase() === brand);
+                $('pCardBrand').value = opt ? opt.value : 'Otra';
+            }
             if ($('pPaygoldLink')) $('pPaygoldLink').value = participant.paygoldLink || '';
             // Enlace generado con el sistema nuevo (el servidor guarda paygoldEnvios / paygoldLastSent)
             modal.dataset.paygoldNew = ((Array.isArray(participant.paygoldEnvios) && participant.paygoldEnvios.length) || participant.paygoldLastSent) ? '1' : '';
+            state.modalBase = window.GEMerge.snapshot(savedParticipant, paygoldFormValues());
 
             const btnCancel = $('btnShowCancel');
             if (participant.estado && participant.estado.startsWith('anulado')) {
@@ -1578,6 +1641,7 @@
             btnCancel.style.display = 'block';
         } else {
             state.modalPagos = [];
+            state.modalBase = null;
             $('pId').value = '';
             $('formParticipant').reset();
             $('btnShowCancel').style.display = 'none';
@@ -1695,19 +1759,20 @@
             pagos: state.modalPagos,
             servicioIncluido: $('pServicioIncluido')?.checked || false,
             // Guadiana PayGold & Card fields
-            paygoldRef: $('pPaygoldRef')?.value || '',
             chargeDate: $('pChargeDate')?.value || '',
-            paygoldStatus: $('pServicioIncluido')?.checked ? 'pendiente' : ($('pPaygoldStatus')?.value || 'pendiente'),
-            cardLast4: $('pCardLast4')?.value ? $('pCardLast4').value.replace(/\D/g, '').slice(-4) : '',
-            cardExpiry: $('pCardExpiry')?.value || '',
-            cardBrand: $('pCardBrand')?.value || 'Visa',
-            paygoldLink: $('pPaygoldLink')?.value || ''
+            ...paygoldFormValues()
         };
         try {
-            await API.saveParticipant(data);
+            let kept = false;
+            if (data.id && state.modalBase) {
+                kept = await API.saveParticipantSafe(data, state.modalBase, parseFloat($('pTotalCalc')?.value) || 0);
+            } else {
+                await API.saveParticipant(data);
+            }
             closeParticipantModal();
             // [FIX] Reload participants immediately to get fresh IDs from Firebase
             await loadParticipants(state.currentEventId);
+            if (kept) alert("Ficha guardada.\n\nMientras la tenías abierta ha entrado un pago: se ha conservado en el historial.");
         } catch (err) { console.error(err); alert("Error al guardar"); }
     }
 
@@ -1721,6 +1786,11 @@
             const paygoldTag = isPaygoldPaymentEntry(p)
                 ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">🛡️ PayGold</span>'
                 : '';
+            if (window.GEMerge.isDenied(p)) {
+                div.innerHTML = `<span>${formatDate(p.date)}</span><span class="font-bold text-red-600">Intento denegado</span>`;
+                container.appendChild(div);
+                return;
+            }
             div.innerHTML = `<span>${formatDate(p.date)}${paygoldTag}</span><span class="font-bold text-slate-700">${formatCurrency(p.amount)}</span><button type="button" class="text-red-500 hover:text-red-700 btn-remove-pay" data-idx="${idx}">&times;</button>`;
             container.appendChild(div);
         });
@@ -1789,8 +1859,8 @@
             const currentP = state.participants.find(p => p.id === id);
             if (!currentP) throw new Error("Participante no encontrado en el estado");
 
+            // Solo lo que cambia: no reescribir los pagos ni el estado PayGold con datos antiguos
             await API.saveParticipant({
-                ...currentP,
                 id: id,
                 estado: newState,
                 observaciones: (currentP.observaciones || '') + ` [ANULADO: ${reason}]`

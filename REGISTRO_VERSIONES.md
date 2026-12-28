@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.39`
-- **Última Actualización:** 16/12/2026
+- **Versión:** `v10.7.40`
+- **Última Actualización:** 28/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.40] - 28/12/2026
+- **Módulos:** grandes eventos
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Grandes Eventos: un cobro que entra con la ficha abierta ya no se borra al guardar ni al anular; la ficha se abre siempre con los datos actuales; se muestra el pago parcial y el denegado en Estado PayGold; los intentos denegados salen como "Intento denegado" y no como 0,00 €; la fecha de Actualización sale también después de un cobro
 
 ### [v10.7.39] - 16/12/2026
 - **Módulos:** panel de pagos PayGold
