@@ -508,6 +508,38 @@
         w.document.close();
     }
 
+    // Oculta números de tarjeta (y su caducidad/CVV) escritos en las observaciones al imprimir
+    function safeNotes(text) {
+        const luhn = d => [...d].reverse().reduce((a, c, i) => {
+            const n = i % 2 ? c * 2 : +c;
+            return a + (n > 9 ? n - 9 : n);
+        }, 0) % 10 === 0;
+        return String(text || '').replace(
+            /(?<!\d)(\d(?:[ .-]?\d){12,18})(?!\d)((?:[\s,;·-]*(?:cad(?:ucidad)?|exp|cvv|cvc)\.?\s*:?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?)*)/gi,
+            (all, number) => {
+                const digits = number.replace(/\D/g, '');
+                const isCard = luhn(digits) || /^\d{4}([ .-])\d{4}\1\d{4}\1\d{4}$/.test(number);
+                return isCard ? `tarjeta •••• ${digits.slice(-4)}` : all;
+            });
+    }
+
+    const PAY_METHODS = ['Tarjeta', 'Efectivo', 'Transferencia', 'Bizum', 'Otra'];
+    const NO_METHOD = 'Sin indicar';
+
+    // Importe cobrado por cada forma de pago: { 'PayGold': 100, 'Efectivo': 50 }
+    function paymentsByMethod(p) {
+        const pagos = (p.pagos || []).filter(x => (parseFloat(x.amount) || 0) !== 0);
+        const paid = pagos.reduce((a, c) => a + (parseFloat(c.amount) || 0), 0) + (parseFloat(p.pagado) || 0);
+        // Fichas antiguas: el cobro PayGold consta en la ficha, pero no en el pago
+        const legacyPaygold = !pagos.some(x => x.method) && hasPaidWithPaygold(p, paid);
+        const fallback = legacyPaygold ? 'PayGold' : NO_METHOD;
+        const out = {};
+        const add = (label, amount) => { out[label] = (out[label] || 0) + amount; };
+        pagos.forEach(x => add(isPaygoldPaymentEntry(x) ? 'PayGold' : (x.method || fallback), parseFloat(x.amount)));
+        if (parseFloat(p.pagado)) add(fallback, parseFloat(p.pagado));
+        return out;
+    }
+
     function getPrintHeader(title) {
         const evt = state.currentEvent;
         return `
@@ -574,7 +606,7 @@
                 <td class="text-center font-semibold">${ni}</td>
                 <td class="text-center font-bold" style="font-size:12.5px; color:#0f172a;">${totalPax}</td>
                 <td class="text-center" style="font-size:14px;">${statusIcon}</td>
-                <td style="font-size:11px; color:#475569;">${p.observaciones || '-'}</td>
+                <td style="font-size:11px; color:#475569;">${safeNotes(p.observaciones) || '-'}</td>
             </tr>`;
         }).join('');
 
@@ -656,9 +688,9 @@
                                 <tr>
                                     <td style="padding:4px 0; border:none;">
                                         <strong>${p.titular}</strong>
-                                        ${p.observaciones ? `<br><span style="font-size:10px; color:#b45309; font-style:italic;">⚠️ ${p.observaciones}</span>` : ''}
+                                        ${p.observaciones ? `<br><span style="font-size:10px; color:#b45309; font-style:italic;">⚠️ ${safeNotes(p.observaciones)}</span>` : ''}
                                     </td>
-                                    <td style="padding:4px 0; border:none; text-align:right; font-weight:bold;">
+                                    <td style="padding:4px 0; border:none; text-align:right; font-weight:bold; white-space:nowrap;">
                                         ${(parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0)} Pax
                                     </td>
                                 </tr>
@@ -679,6 +711,7 @@
         let sumCost = 0;
         let sumPaid = 0;
         let sumPending = 0;
+        const methodTotals = {};
 
         const rows = state.participants.filter(p => !p.estado?.startsWith('anulado')).map(p => {
             const ad = parseInt(p.adultos) || 0;
@@ -695,6 +728,14 @@
             sumPaid += paid;
             sumPending += pending;
 
+            const byMethod = isIncluded ? { 'Incluido en servicio': cost } : paymentsByMethod(p);
+            const methodNames = Object.keys(byMethod);
+            methodNames.forEach(m => { methodTotals[m] = (methodTotals[m] || 0) + byMethod[m]; });
+            const metodoLabel = isIncluded ? '-' : (methodNames.map(m => {
+                const name = m === NO_METHOD ? `<span style="color:#b45309;">${m}</span>` : m;
+                return methodNames.length > 1 ? `${name} <span style="white-space:nowrap;">(${formatCurrency(byMethod[m])})</span>` : name;
+            }).join('<br>') || '-');
+
             const estadoLabel = isIncluded
                 ? '<span style="color:#0284c7; font-weight:700;">✨ Incluido</span>'
                 : (pending <= 0 || p.paygoldStatus === 'garantizado' 
@@ -704,11 +745,12 @@
             return `<tr>
                 <td>${p.referencia || p.paygoldRef || '-'}</td>
                 <td><span class="font-bold">${p.titular}</span></td>
-                <td class="text-center">${pax} (${ad}Ad/${ni}Ni)</td>
+                <td class="text-center" style="white-space:nowrap;">${pax} (${ad}Ad/${ni}Ni)</td>
                 <td class="text-right font-bold">${formatCurrency(cost)}</td>
                 <td class="text-right text-green-700">${formatCurrency(paid)}</td>
                 <td class="text-right ${pending > 0 ? 'text-red-600' : ''}">${pending > 0 ? formatCurrency(pending) : '-'}</td>
-                <td class="text-center">${estadoLabel}</td>
+                <td>${metodoLabel}</td>
+                <td class="text-center" style="white-space:nowrap;">${estadoLabel}</td>
             </tr>`;
         }).join('');
 
@@ -724,19 +766,26 @@
                     <tr><td style="border:none; padding:4px 0;">Total Pendiente de Cobro:</td><td style="border:none; padding:4px 0; font-weight:bold; color:#b91c1c; font-size:14px;">${formatCurrency(sumPending)}</td></tr>
                     ${stats.totalCancelledAmount > 0 ? `<tr><td style="border:none; padding:4px 0;">Cancelado/Devuelto:</td><td style="border:none; padding:4px 0; font-weight:bold; color:#64748b;">${formatCurrency(stats.totalCancelledAmount)}</td></tr>` : ''}
                 </table>
+                ${Object.keys(methodTotals).length ? `
+                <h4 style="margin:12px 0 0;">Cobrado por forma de pago</h4>
+                <table style="width:auto; min-width:60%; margin-top:4px;">
+                    ${Object.entries(methodTotals).sort((a, b) => b[1] - a[1]).map(([m, v]) =>
+                        `<tr><td style="border:none; padding:3px 0;">${m}:</td><td style="border:none; padding:3px 0; font-weight:bold;">${formatCurrency(v)}</td></tr>`).join('')}
+                </table>` : ''}
             </div>
 
             <h3>Desglose Detallado por Reserva</h3>
             <table>
                 <thead>
                     <tr>
-                        <th width="14%">Ref / Pedido</th>
+                        <th width="11%">Ref / Pedido</th>
                         <th>Titular</th>
                         <th class="text-center" width="12%">Pax</th>
-                        <th class="text-right" width="13%">Total</th>
-                        <th class="text-right" width="13%">Pagado</th>
-                        <th class="text-right" width="13%">Pendiente</th>
-                        <th class="text-center" width="14%">Estado Cobro</th>
+                        <th class="text-right" width="11%">Total</th>
+                        <th class="text-right" width="11%">Pagado</th>
+                        <th class="text-right" width="11%">Pendiente</th>
+                        <th width="14%">Forma de pago</th>
+                        <th class="text-center" width="12%">Estado</th>
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
@@ -746,6 +795,7 @@
                         <td class="text-right">${formatCurrency(sumCost)}</td>
                         <td class="text-right text-green-700">${formatCurrency(sumPaid)}</td>
                         <td class="text-right text-red-600">${formatCurrency(sumPending)}</td>
+                        <td></td>
                         <td class="text-center">${sumPending === 0 ? '100% Cobrado' : ''}</td>
                     </tr>
                 </tfoot>
@@ -1066,6 +1116,11 @@
                 }
             });
         });
+
+        // El plano avisa al guardar: refresca la columna Mesa del listado
+        window.onMapSaved = () => {
+            if (state.currentEventId) loadParticipants(state.currentEventId).catch(console.error);
+        };
 
         // [FIX] Map Button
         $('btnOpenMapWindow')?.addEventListener('click', () => {
@@ -1664,6 +1719,7 @@
         }
 
         // [FIX] Set Default Date to Today
+        if ($('newPayMethod')) $('newPayMethod').value = '';
         $('newPayDate').value = new Date().toISOString().split('T')[0];
 
         renderModalPayments();
@@ -1791,14 +1847,33 @@
                 container.appendChild(div);
                 return;
             }
-            div.innerHTML = `<span>${formatDate(p.date)}${paygoldTag}</span><span class="font-bold text-slate-700">${formatCurrency(p.amount)}</span><button type="button" class="text-red-500 hover:text-red-700 btn-remove-pay" data-idx="${idx}">&times;</button>`;
+            // La forma de pago se puede completar en pagos ya registrados (los de PayGold vienen del banco)
+            const options = PAY_METHODS.includes(p.method) || !p.method ? PAY_METHODS : [p.method, ...PAY_METHODS];
+            const methodSelect = isPaygoldPaymentEntry(p) ? '' :
+                `<select class="pay-method" title="Forma de pago" style="width:auto; font-size:11px; border:1px solid ${p.method ? '#cbd5e1' : '#f59e0b'}; border-radius:4px; padding:1px 4px;">
+                    <option value="">Forma de pago…</option>
+                    ${options.map(m => `<option${m === p.method ? ' selected' : ''}>${m}</option>`).join('')}
+                </select>`;
+            div.innerHTML = `<span>${formatDate(p.date)}${paygoldTag}</span>${methodSelect}<span class="font-bold text-slate-700">${formatCurrency(p.amount)}</span><button type="button" class="text-red-500 hover:text-red-700 btn-remove-pay" data-idx="${idx}">&times;</button>`;
+            div.querySelector('.pay-method')?.addEventListener('change', (e) => {
+                if (e.target.value) p.method = e.target.value; else delete p.method;
+                e.target.style.borderColor = p.method ? '#cbd5e1' : '#f59e0b';
+            });
             container.appendChild(div);
         });
+    }
+
+    function requirePayMethod() {
+        if ($('newPayMethod')?.value) return true;
+        alert('Elige la forma de pago (tarjeta, efectivo, transferencia…).');
+        $('newPayMethod')?.focus();
+        return false;
     }
 
     function payFullPendingToModal({ isPaygold = false } = {}) {
         const pending = parseFloat($('pPendingCalc')?.value || 0);
         if (pending > 0) {
+            if (!isPaygold && !requirePayMethod()) return;
             const date = $('newPayDate')?.value || new Date().toISOString().split('T')[0];
             const entry = {
                 date,
@@ -1808,6 +1883,8 @@
             if (isPaygold) {
                 entry.method = 'PayGold Eurocaja';
                 entry.source = 'paygold_manual';
+            } else {
+                entry.method = $('newPayMethod').value;
             }
             state.modalPagos.push(entry);
             $('newPayDate').value = new Date().toISOString().split('T')[0];
@@ -1828,7 +1905,8 @@
         const date = $('newPayDate').value;
         const amount = parseFloat($('newPayAmount').value);
         if (date && amount) {
-            state.modalPagos.push({ date, amount });
+            if (!requirePayMethod()) return;
+            state.modalPagos.push({ date, amount, method: $('newPayMethod').value });
 
             // [FIX] Reset key fields but keep date as today for convenience
             $('newPayDate').value = new Date().toISOString().split('T')[0];

@@ -238,71 +238,38 @@
         const p = t.assignment ? currentParticipants.find(x => x.id === t.assignment) : null;
         const currentPax = p ? ((p.adultos || 0) + (p.ninos || 0)) : 0;
 
-        // Use t.seats as capacity.
-        // For visual validation:
-        // If SPLIT table, we should check if this specific table is overloaded?
-        // But we don't track pax-per-split-table in DB, only link to Participant.
-        // Simplified Logic: If split (calculated by size > capacity), assume evenly distributed?
-        // Or just show total vs capacity? 
-        // If 447 pax assigned to 45 tables (seats 450), each table shows "447/10"? That is confusing.
-        // Needs "Smart Labeling" for split tables.
+        // t.pax: personas de esta mesa cuando un grupo ocupa varias
+        const isSplit = t.label.includes(".");
+        const tablePax = p ? (t.pax || (isSplit ? t.seats : currentPax)) : 0;
+        const isOver = tablePax > t.seats;
 
-        const isSplit = t.label.includes("."); // Hacky detection or use property?
-        let labelText = t.label;
-        let paxText = p ? `${currentPax}/${t.seats}` : `${t.seats} pax`;
-        let statusColor = p ? "#dbeafe" : "#f0fdf4"; // Blue vs Green
-        let borderColor = p ? "#3b82f6" : "#22c55e"; // Blue vs Green
-
-        if (p && isSplit) {
-            // It's a split table.
-            paxText = "Part. " + t.seats;
-            statusColor = "#e0e7ff"; // Indigo tint
-            borderColor = "#6366f1";
-        } else if (p) {
-            // Normal single table
-            if (currentPax > t.seats) {
-                statusColor = "#fee2e2"; // Red
-                borderColor = "#ef4444";
-            } else if (currentPax === t.seats) {
-                statusColor = "#dbeafe";
-                borderColor = "#3b82f6";
-            } else {
-                statusColor = "#ffedd5"; // Orange
-                borderColor = "#f97316";
-            }
-        }
-
-        // Dimensions
-        let w = 80, h = 80;
-        if (t.type === 'rect') { w = 120; h = 60; }
-        else if (t.type === 'square') { w = 70; h = 70; }
-        else { w = 80; h = 80; }
-        if (t.customWidth) { w = t.customWidth; }
-
-        el.style.width = w + "px";
-        el.style.height = h + "px";
+        const DEFAULT_SIZE = { rect: [120, 60], square: [70, 70], round: [80, 80] };
+        const [defW, defH] = DEFAULT_SIZE[t.type] || DEFAULT_SIZE.round;
+        el.style.width = (t.customWidth || defW) + "px";
+        el.style.height = (t.customHeight || defH) + "px";
         el.style.left = t.x + "px";
         el.style.top = t.y + "px";
         el.dataset.id = t.id;
 
-        el.style.backgroundColor = statusColor;
-        el.style.border = `2px solid ${borderColor}`;
+        if (!p) el.classList.add("is-empty");
+        if (isOver) el.classList.add("is-over");
+        if (p && isSplit) el.classList.add("group-" + ((parseInt(t.label) || 0) % 2));
 
         if (p) {
+            const ninos = parseInt(p.ninos) || 0;
+            const paxText = isOver
+                ? `${tablePax} en ${t.seats} plazas`
+                : `${tablePax} pax${ninos && !isSplit ? ` · ${ninos} niñ.` : ""}`;
             el.innerHTML = `
-                <div style="font-size:14px; font-weight:bold; color:#0f172a;">${labelText}</div>
-                <div style="font-size:10px; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:95%;">
-                    ${p.titular}
-                </div>
-                <div style="font-size:11px; font-weight:bold;">
-                    ${paxText}
-                </div>
+                <div class="mt-num">${t.label}</div>
+                <div class="mt-name">${p.titular}</div>
+                <div class="mt-pax">${paxText}</div>
             `;
-            el.title = `${p.titular} (${p.adultos}+${p.ninos})`;
+            el.title = `Mesa ${t.label} · ${p.titular} (${p.adultos || 0} adultos, ${ninos} niños)`;
         } else {
             el.innerHTML = `
-                <div style="font-size:16px; font-weight:bold; color:#64748b;">${labelText}</div>
-                <div style="font-size:10px; color:#94a3b8;">${t.seats} pax</div>
+                <div class="mt-num">${t.label}</div>
+                <div class="mt-pax">${t.seats} pax</div>
             `;
         }
 
@@ -371,10 +338,11 @@
         if (!isDraggingTable || !dragTarget) return;
         const canvas = document.getElementById("mapCanvas");
         const canvasRect = canvas.getBoundingClientRect();
-        let x = e.clientX - canvasRect.left - dragOffset.x;
-        let y = e.clientY - canvasRect.top - dragOffset.y;
-        x = Math.max(0, x);
-        y = Math.max(0, y);
+        // Cuenta el desplazamiento del lienzo y ajusta a una rejilla de 10 px para alinear
+        let x = e.clientX - canvasRect.left + canvas.scrollLeft - dragOffset.x;
+        let y = e.clientY - canvasRect.top + canvas.scrollTop - dragOffset.y;
+        x = Math.max(0, Math.round(x / 10) * 10);
+        y = Math.max(0, Math.round(y / 10) * 10);
         dragTarget.style.left = x + "px";
         dragTarget.style.top = y + "px";
         const t = mapTables.find(m => m.id === dragTarget.dataset.id);
@@ -387,6 +355,15 @@
             isDraggingTable = false;
             dragTarget = null;
         }
+    }
+
+    // ["1.1".."1.5"] -> "1.1 a 1.5"; si no son correlativas, separadas por comas
+    function formatMesas(labels) {
+        const sorted = labels.map(String).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+        const parts = sorted.map(l => l.match(/^(\d+)\.(\d+)$/));
+        const isRange = sorted.length > 2 && parts.every((m, i) =>
+            m && m[1] === parts[0][1] && Number(m[2]) === Number(parts[0][2]) + i);
+        return isRange ? `${sorted[0]} a ${sorted[sorted.length - 1]}` : sorted.join(", ");
     }
 
     async function saveMap() {
@@ -403,18 +380,10 @@
             // Sync mesa assignments to participants
             const batch = db.batch();
 
-            // First, clear all mesa assignments
+            // Cada participante recibe su mesa, o todas si el grupo ocupa varias
             currentParticipants.forEach(p => {
-                const ref = participantesRef.doc(p.id);
-                batch.update(ref, { mesa: "" });
-            });
-
-            // Then assign mesa based on layout
-            mapTables.forEach(table => {
-                if (table.assignment) {
-                    const ref = participantesRef.doc(table.assignment);
-                    batch.update(ref, { mesa: table.label });
-                }
+                const labels = mapTables.filter(t => t.assignment === p.id).map(t => t.label);
+                batch.update(participantesRef.doc(p.id), { mesa: formatMesas(labels) });
             });
 
             await batch.commit();
@@ -431,6 +400,81 @@
         }
     }
 
+    // Reparte la sala como el plano en papel: grupos grandes (buses) en columnas de redondas
+    // a la izquierda; a la derecha las rectangulares arriba y las cuadradas abajo.
+    // Hasta 4 personas -> cuadrada; de 5 a 16 -> una rectangular; más de 16 -> redondas de 10.
+    function buildAutoLayout(paxList, canvas) {
+        const MARGIN = 16, GAP = 10, ROUND = 92, ZONE_GAP = 28;
+        const W = Math.max(700, (canvas.clientWidth || 1000)) - MARGIN * 2;
+        const H = Math.max(480, (canvas.clientHeight || 560)) - MARGIN * 2;
+        const stamp = Date.now();
+        const tables = [];
+        const people = p => (parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0);
+        const add = (t) => tables.push({ id: `gen_${t.label}_${stamp}`, ...t });
+
+        const big = paxList.filter(p => people(p) > 16);
+        const rest = paxList.filter(p => people(p) <= 16);
+        let number = 1;
+
+        // 1) Grupos grandes: una columna por grupo (o filas a todo el ancho si no caben)
+        const rowsPerCol = Math.max(5, Math.floor((H + GAP) / (ROUND + GAP)));
+        const colsNeeded = big.reduce((n, p) => n + Math.ceil(Math.ceil(people(p) / 10) / rowsPerCol), 0);
+        const inColumns = colsNeeded * (ROUND + GAP) <= W * 0.4;
+        let left = MARGIN, top = MARGIN;
+        let col = 0, row = 0;
+        const perRow = Math.floor((W + GAP) / (ROUND + GAP));
+
+        big.forEach(p => {
+            const total = people(p);
+            const count = Math.ceil(total / 10);
+            for (let i = 0; i < count; i++) {
+                if (inColumns ? (row >= rowsPerCol) : (col >= perRow)) {
+                    if (inColumns) { row = 0; col++; } else { col = 0; row++; }
+                }
+                add({
+                    type: "round", label: `${number}.${i + 1}`, seats: 10, assignment: p.id,
+                    pax: Math.floor(total / count) + (i < total % count ? 1 : 0),
+                    x: MARGIN + col * (ROUND + GAP), y: MARGIN + row * (ROUND + GAP),
+                    customWidth: ROUND, customHeight: ROUND
+                });
+                if (inColumns) row++; else col++;
+            }
+            if (inColumns) { col++; row = 0; }
+            number++;
+        });
+        if (big.length) {
+            if (inColumns) left = MARGIN + col * (ROUND + GAP) + ZONE_GAP;
+            else top = MARGIN + (row + 1) * (ROUND + GAP) + ZONE_GAP;
+        }
+
+        // 2) Resto: bloques alineados que llenan el ancho disponible
+        const zoneW = MARGIN + W - left;
+        const colsFor = minWidth => Math.max(1, Math.floor((zoneW + GAP) / (minWidth + GAP)));
+        const large = rest.filter(p => people(p) > 8);
+        const medium = rest.filter(p => people(p) > 4 && people(p) <= 8);
+        const small = rest.filter(p => people(p) <= 4);
+        // Alto de fila ajustado para que quepa toda la sala sin bajar, sin perder legibilidad
+        const totalRows = Math.ceil(large.length / colsFor(170)) + Math.ceil(medium.length / colsFor(130)) + Math.ceil(small.length / colsFor(98));
+        const rowHeight = Math.min(84, Math.max(66, Math.floor((MARGIN + H - top - 20) / Math.max(1, totalRows)) - GAP));
+        const placeBlock = (list, type, minWidth, height) => {
+            if (!list.length) return;
+            const cols = colsFor(minWidth);
+            const width = Math.floor((zoneW - GAP * (cols - 1)) / cols);
+            list.forEach((p, i) => add({
+                type, label: String(number++), assignment: p.id,
+                seats: type === "square" ? 4 : people(p),
+                x: left + (i % cols) * (width + GAP),
+                y: top + Math.floor(i / cols) * (height + GAP),
+                customWidth: width, customHeight: height
+            }));
+            top += Math.ceil(list.length / cols) * (height + GAP) + 10;
+        };
+        placeBlock(large, "rect", 170, rowHeight);
+        placeBlock(medium, "rect", 130, rowHeight);
+        placeBlock(small, "square", 98, rowHeight);
+        return tables;
+    }
+
     // --- SMART AI WITH SPLITTING ---
     function autoGenerateLayout() {
         if (!confirm("⚠️ Esto borrará el plano actual y generará uno nuevo. ¿Continuar?")) return;
@@ -444,97 +488,7 @@
             return;
         }
 
-        mapTables = [];
-        const canvas = document.getElementById("mapCanvas");
-        const availableWidth = (canvas.offsetWidth || 800) - 40;
-        const padding = 60;
-        let currentX = padding;
-        let currentY = padding;
-        const rowHeight = 140;
-        const gapX = 40;
-
-        let tableCounter = 1;
-        let lastKind = null;
-
-        paxList.forEach((p, index) => {
-            let totalPax = (p.adultos || 0) + (p.ninos || 0);
-
-            // Mismo criterio que el plano en papel:
-            // hasta 4 -> cuadrada; de 5 a 16 -> una rectangular; más de 16 -> redondas de 10
-
-            // Cada tipo de mesa empieza en su propia fila
-            const kind = totalPax > 16 ? "round" : (totalPax > 4 ? "rect" : "square");
-            if (lastKind && kind !== lastKind && currentX > padding) {
-                currentX = padding;
-                currentY += rowHeight;
-            }
-            lastKind = kind;
-
-            if (totalPax > 16) {
-                // Split Mode
-                const unitSize = 10;
-                let subIndex = 1;
-
-                while (totalPax > 0) {
-                    const capacity = 10;
-                    // Current allocation for this table: just fill it
-                    const allocated = Math.min(totalPax, capacity);
-
-                    let type = "round";
-                    let width = 80;
-
-                    // Layout Check
-                    if (currentX + width + padding > availableWidth) {
-                        currentX = padding;
-                        currentY += rowHeight;
-                    }
-
-                    const t = {
-                        id: "gen_" + tableCounter + "_" + subIndex + "_" + Date.now(),
-                        type: type,
-                        x: currentX,
-                        y: currentY,
-                        label: `${tableCounter}.${subIndex}`,
-                        seats: capacity, // Max capacity
-                        assignment: p.id, // Linked to same participant
-                        // No custom width, standard tables
-                    };
-
-                    mapTables.push(t);
-
-                    currentX += width + gapX;
-                    totalPax -= allocated;
-                    subIndex++;
-                }
-                tableCounter++;
-
-            } else {
-                // Standard Single Table
-                const type = kind;
-                const seats = type === "square" ? 4 : totalPax;
-                const width = type === "square" ? 70 : (totalPax > 8 ? 170 : 120);
-
-                if (currentX + width + padding > availableWidth) {
-                    currentX = padding;
-                    currentY += rowHeight;
-                }
-
-                const t = {
-                    id: "gen_" + tableCounter + "_" + Date.now(),
-                    type: type,
-                    x: currentX,
-                    y: currentY,
-                    label: tableCounter.toString(),
-                    seats: seats,
-                    assignment: p.id
-                };
-                if (type === "rect") t.customWidth = width;
-                mapTables.push(t);
-                currentX += width + gapX;
-                tableCounter++;
-            }
-        });
-
+        mapTables = buildAutoLayout(paxList, document.getElementById("mapCanvas"));
         refreshAll();
     }
 

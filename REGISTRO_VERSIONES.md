@@ -13,13 +13,31 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.42`
+- **Versión:** `v10.7.45`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.45] - 29/12/2026
+- **Módulos:** grandes eventos (informes, historial de pagos, plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Informe económico: columna Forma de pago y totales por forma de pago; al registrar un pago hay que elegir la forma (tarjeta, efectivo, transferencia, Bizum, otra) y en los ya registrados se puede completar. Informes impresos: los números de tarjeta escritos en observaciones salen ocultos salvo los 4 últimos
+
+### [v10.7.44] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas, botón Auto rehecho: toda la sala a la vista, buses en columnas a la izquierda, rectangulares arriba y cuadradas abajo, nombres completos y personas reales por mesa; al arrastrar, las mesas se alinean solas y ya no saltan si el plano está desplazado
+
+### [v10.7.43] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas, listado de participantes)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: al guardar, el número de mesa aparece en el listado de participantes sin recargar; los grupos con varias mesas (buses) muestran todas, p. ej. "1.1 a 1.5", y no solo la última
 
 ### [v10.7.42] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)
