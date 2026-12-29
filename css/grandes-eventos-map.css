@@ -151,3 +151,8 @@
 .salon-entorno { position: absolute; display: none; }
 .con-entorno .salon-entorno { display: block; }
 .salon-fondo svg { overflow: visible; font-family: inherit; }
+
+/* Plano para clientes: solo números, grandes */
+.para-clientes .map-table .mt-num { font-size: 26px; }
+.para-clientes .map-table.is-real .mt-num { font-size: 19px; }
+.para-clientes .map-table.round .mt-num { font-size: 24px; }

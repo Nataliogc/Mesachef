@@ -38,6 +38,15 @@
             return;
         }
         await loadData();
+
+        const printMode = params.get("imprimir");
+        if (printMode && currentEvent) {
+            if (!mapTables.some(t => t.assignment)) {
+                alert("Este evento todavía no tiene las mesas colocadas. Colócalas y pulsa Guardar.");
+                return;
+            }
+            printPlan({ forClients: printMode === "clientes", sameWindow: true });
+        }
     });
 
     // Las reglas de Firestore exigen sesión: reutiliza la que haya o abre una anónima
@@ -141,7 +150,7 @@
             selSalon.addEventListener("change", () => { setSalon(selSalon.value); refreshAll(); applyZoom(false); });
         }
         document.getElementById("btnZoom")?.addEventListener("click", () => applyZoom(zoom === 1));
-        document.getElementById("btnPrintPlan")?.addEventListener("click", printPlan);
+        document.getElementById("btnPrintPlan")?.addEventListener("click", () => printPlan());
         document.getElementById("btnLoadPlan")?.addEventListener("click", () => fileInput?.click());
         fileInput?.addEventListener("change", loadPlanFile);
         document.getElementById("btnSaveMap")?.addEventListener("click", saveMap);
@@ -270,7 +279,8 @@
         if (btn) btn.textContent = zoom < 1 ? "🔍 Tamaño normal" : "🔍 Ver todo";
     }
 
-    function printPlan() {
+    // forClients: solo números de mesa, sin nombres. sameWindow: abierto desde el menú Imprimir del evento
+    function printPlan({ forClients = false, sameWindow = false } = {}) {
         if (!mapTables.length) { alert("No hay nada que imprimir todavía."); return; }
         const { w, h } = contentSize();
         const landscape = w > h;
@@ -278,13 +288,15 @@
         // Hoja con márgenes de 10 mm, menos el título
         const [pw, ph] = a3 ? (landscape ? [1500, 980] : [1040, 1440]) : (landscape ? [1040, 640] : [710, 965]);
         const scale = Math.min(pw / w, ph / h);
-        const win = window.open("", "_blank");
+        const win = sameWindow ? window : window.open("", "_blank");
         if (!win) { alert("El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes."); return; }
         // Copia los estilos ya cargados para no depender de una descarga antes de imprimir
         const css = [...document.styleSheets].filter(x => /grandes-eventos-map/.test(x.href || ""))
             .flatMap(x => [...x.cssRules].map(r => r.cssText)).join("\n");
         const title = document.getElementById("evtTitle").textContent;
         const s = currentSalon();
+        const layer = getLayer().cloneNode(true);   // antes de escribir: puede ser esta misma ventana
+        const subtitle = [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`].filter(Boolean).join(" · ");
         win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title></title>
             <style>${css}</style>
             <style>
@@ -297,13 +309,20 @@
         win.document.close();
         win.document.title = `Plano - ${title}`;
         win.document.querySelector("h1").textContent = title;
-        win.document.querySelector("p").textContent =
-            [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`].filter(Boolean).join(" · ");
-        const copy = win.document.importNode(getLayer(), true);
+        win.document.querySelector("p").textContent = forClients ? "Busque en el plano el número de su mesa" : subtitle;
+        const copy = win.document.importNode(layer, true);
         copy.style.transform = `scale(${scale})`;
         copy.style.left = "0";
         copy.style.top = "0";
         copy.classList.remove("con-entorno");
+        if (forClients) {
+            copy.classList.add("para-clientes");
+            copy.querySelectorAll(".mt-name, .mt-tag, .mt-pax").forEach(x => x.remove());
+            copy.querySelectorAll("[title]").forEach(x => x.removeAttribute("title"));
+            win.document.body.style.textAlign = "center";
+            win.document.querySelector("h1").style.cssText = "font-size:28px; font-weight:700;";
+            win.document.querySelector("p").style.cssText = "font-size:17px; margin:4px 0 10px;";
+        }
         win.document.querySelector(".hoja").appendChild(copy);
         setTimeout(() => { win.focus(); win.print(); }, 700);
     }
@@ -793,13 +812,22 @@
         const small = paxList.filter(p => people(p) <= 4);
         const groups = [];   // [{ order, tables }], un grupo por participante
 
-        // Redondas: cada grupo en su columna si se puede; si no, seguidas
+        // Grupos grandes: cada uno en un bloque de 4 redondas de 12, juntas, si caben así.
+        // Si no, en columnas de redondas de 10: cada grupo en la suya si se puede; si no, seguidas.
+        const blocks = c.bloques || [];
+        const inBlocks = big.length <= blocks.length && big.every(p => people(p) <= 48);
         const ys = [];
         for (let y = c.fondo - 1.6; y >= c.tope + 1.2; y -= ROUND_STEP) ys.push(y);
         const count = p => Math.ceil(people(p) / 10);
         const ownColumn = big.length <= c.redondas.length && big.every(p => count(p) <= ys.length);
         let slot = 0;
         for (const [i, p] of big.entries()) {
+            if (inBlocks) {
+                const total = people(p), n = Math.ceil(total / 12);
+                groups.push({ order: -1000 + i, tables: blocks[i].slice(0, n).map(([x, y], k) =>
+                    make(p, "round", x, y, ROUND, ROUND, { seats: 12, pax: Math.floor(total / n) + (k < total % n ? 1 : 0) })) });
+                continue;
+            }
             if (ownColumn) slot = i * ys.length;
             const n = count(p), total = people(p), list = [];
             for (let k = 0; k < n; k++, slot++) {

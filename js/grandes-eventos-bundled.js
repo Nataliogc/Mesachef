@@ -1158,6 +1158,8 @@
                     printGeneric(`Participantes - ${state.currentEvent.nombre}`, generateParticipantsPdf());
                 } else if (type === 'tables') {
                     printGeneric(`Mesas - ${state.currentEvent.nombre}`, generateTablesPdf());
+                } else if (type === 'plan' || type === 'plan-clients') {
+                    window.open(`plano-evento.html?id=${encodeURIComponent(eventId)}&imprimir=${type === 'plan' ? 'personal' : 'clientes'}`, '_blank');
                 } else if (type === 'entrance') {
                     printEntrancePoster();
                 } else if (type === 'financial') {

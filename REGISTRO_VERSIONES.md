@@ -13,13 +13,31 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.11.2`
+- **Versión:** `v10.13.1`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.13.1] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas, Salón Puerta de Alarcos: los grupos grandes (buses) van en un bloque de cuatro mesas redondas juntas, de hasta 12 personas, en vez de cinco en fila
+
+### [v10.13.0] - 29/12/2026
+- **Módulos:** grandes eventos (informes, plano de mesas, manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Imprimir: «Plano del Salón» (con nombres, para el personal) y «Plano para Clientes» (solo números de mesa, para colgar junto al Cartel de Entrada); manual actualizado
+
+### [v10.12.0] - 29/12/2026
+- **Módulos:** grandes eventos (manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Manual del evento puesto al día: participantes, cobros con enlace Redsys y forma de pago, plano de mesas, impresos con el Cartel de Entrada y lista del día del evento; el enlace manual de Eurocaja pasa a un anexo
 
 ### [v10.11.2] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)
