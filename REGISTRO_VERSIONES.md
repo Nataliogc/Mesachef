@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.13.1`
+- **Versión:** `v10.13.2`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.13.2] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas, Salón Puerta de Alarcos: los grupos grandes (buses) van en un bloque de cinco mesas redondas de 10 juntas, cuatro en las esquinas y una en el centro
 
 ### [v10.13.1] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)

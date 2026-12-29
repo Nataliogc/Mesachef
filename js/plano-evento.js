@@ -812,10 +812,10 @@
         const small = paxList.filter(p => people(p) <= 4);
         const groups = [];   // [{ order, tables }], un grupo por participante
 
-        // Grupos grandes: cada uno en un bloque de 4 redondas de 12, juntas, si caben así.
+        // Grupos grandes: cada uno en un bloque de 5 redondas de 10, juntas, si caben así.
         // Si no, en columnas de redondas de 10: cada grupo en la suya si se puede; si no, seguidas.
         const blocks = c.bloques || [];
-        const inBlocks = big.length <= blocks.length && big.every(p => people(p) <= 48);
+        const inBlocks = big.length <= blocks.length && big.every(p => people(p) <= 50);
         const ys = [];
         for (let y = c.fondo - 1.6; y >= c.tope + 1.2; y -= ROUND_STEP) ys.push(y);
         const count = p => Math.ceil(people(p) / 10);
@@ -823,9 +823,9 @@
         let slot = 0;
         for (const [i, p] of big.entries()) {
             if (inBlocks) {
-                const total = people(p), n = Math.ceil(total / 12);
+                const total = people(p), n = Math.ceil(total / 10);
                 groups.push({ order: -1000 + i, tables: blocks[i].slice(0, n).map(([x, y], k) =>
-                    make(p, "round", x, y, ROUND, ROUND, { seats: 12, pax: Math.floor(total / n) + (k < total % n ? 1 : 0) })) });
+                    make(p, "round", x, y, ROUND, ROUND, { seats: 10, pax: Math.floor(total / n) + (k < total % n ? 1 : 0) })) });
                 continue;
             }
             if (ownColumn) slot = i * ys.length;
