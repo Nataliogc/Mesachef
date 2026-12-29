@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.9.0`
+- **Versión:** `v10.10.0`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.10.0] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Plano de mesas: con el salón de fondo, las mesas se dibujan a su tamaño real (redonda 1,80 m, cuadrada 0,80 m, rectangulares de 1,60 m de ancho), también con Auto y al añadir mesas; las cuadradas se pueden poner en rombo; impresión en A3 o A4; el buffet figura en Puerta de Calatrava
 
 ### [v10.9.0] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)

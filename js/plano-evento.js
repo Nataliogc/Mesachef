@@ -167,6 +167,13 @@
     const BORDE_M = 1;   // margen alrededor del salón, donde se ven puertas y pasillos
     let zoom = 1;
 
+    // Medidas reales de las mesas en metros (del plano en papel de Fin de Año 2026)
+    const rectLength = pax => pax <= 5 ? 2.1 : pax <= 8 ? 2.7 : pax <= 11 ? 3.4 : 4.2;
+    function realSize(type, pax) {
+        const [w, h] = type === "round" ? [1.8, 1.8] : type === "square" ? [0.8, 0.8] : [rectLength(pax), 1.6];
+        return { customWidth: Math.round(w * PX_M), customHeight: Math.round(h * PX_M), real: true };
+    }
+
     const isDecor = t => t.type === "zona" || t.type === "salon";
     const currentSalon = () => mapTables.find(t => t.type === "salon" && SALONES[t.salon]);
 
@@ -237,7 +244,9 @@
         if (!mapTables.length) { alert("No hay nada que imprimir todavía."); return; }
         const { w, h } = contentSize();
         const landscape = w > h;
-        const [pw, ph] = landscape ? [1040, 640] : [710, 965]; // A4 con márgenes de 10 mm, menos el título
+        const a3 = confirm("¿En qué papel vas a imprimir?\n\nAceptar = A3 (se leen mejor los nombres)\nCancelar = A4");
+        // Hoja con márgenes de 10 mm, menos el título
+        const [pw, ph] = a3 ? (landscape ? [1500, 980] : [1040, 1440]) : (landscape ? [1040, 640] : [710, 965]);
         const scale = Math.min(pw / w, ph / h);
         const win = window.open("", "_blank");
         if (!win) { alert("El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes."); return; }
@@ -249,7 +258,7 @@
         win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title></title>
             <style>${css}</style>
             <style>
-                @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
+                @page { size: ${a3 ? "A3" : "A4"} ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
                 body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
                 h1 { font-size: 17px; margin: 0; } p { font-size: 12px; margin: 2px 0 8px; color: #475569; }
                 .hoja { position: relative; width: ${Math.floor(w * scale)}px; height: ${Math.floor(h * scale)}px; overflow: hidden; margin: 0 auto; }
@@ -348,6 +357,7 @@
             seats: type === 'rect' ? 12 : (type === 'round' ? 10 : 4),
             assignment: null
         };
+        if (currentSalon()) Object.assign(t, realSize(type, t.seats));
         mapTables.push(t);
         renderTableElement(t);
     }
@@ -393,7 +403,7 @@
             return;
         }
 
-        if (t.customHeight >= 76 && t.customWidth >= 105) el.classList.add("is-large");
+        if (t.customHeight >= 76 && t.customWidth >= 90) el.classList.add("is-large");
         if (t.customWidth >= 140) el.classList.add("is-wide");
         if (!p) el.classList.add("is-empty");
         if (isOver) el.classList.add("is-over");
@@ -409,12 +419,28 @@
                 <div class="mt-name">${p.titular}</div>
                 <div class="mt-pax">${paxText}</div>
             `;
+            if (t.real && t.type === "square") {
+                // Mesa pequeña a escala: número y personas dentro, nombre debajo
+                el.innerHTML = `
+                    <div class="mt-num">${t.label}</div>
+                    <div class="mt-pax">${isOver ? `${tablePax}/${t.seats}` : `${tablePax} pax`}</div>
+                    <div class="mt-tag">${p.titular}</div>
+                `;
+            }
             el.title = `Mesa ${t.label} · ${p.titular} (${p.adultos || 0} adultos, ${ninos} niños)`;
         } else {
             el.innerHTML = `
                 <div class="mt-num">${t.label}</div>
                 <div class="mt-pax">${t.seats} pax</div>
             `;
+        }
+
+        if (t.real && t.type === "square") {
+            el.classList.add("is-real");
+            if (t.giro) el.classList.add("is-giro");
+            const shape = document.createElement("div");
+            shape.className = "mt-shape";
+            el.prepend(shape);
         }
 
         // Handlers
@@ -484,8 +510,9 @@
         // Cuenta el desplazamiento y el zoom del lienzo y ajusta a una rejilla de 10 px para alinear
         let x = (e.clientX - layerRect.left - dragOffset.x) / zoom;
         let y = (e.clientY - layerRect.top - dragOffset.y) / zoom;
-        x = Math.max(0, Math.round(x / 10) * 10);
-        y = Math.max(0, Math.round(y / 10) * 10);
+        const grid = currentSalon() ? 5 : 10; // con salón, 10 cm
+        x = Math.max(0, Math.round(x / grid) * grid);
+        y = Math.max(0, Math.round(y / grid) * grid);
         dragTarget.style.left = x + "px";
         dragTarget.style.top = y + "px";
         const t = mapTables.find(m => m.id === dragTarget.dataset.id);
@@ -625,6 +652,8 @@
                     assignment: p.id
                 };
                 if (split) t.pax = pax;
+                if (en.real) t.real = true;
+                if (en.giro) t.giro = true;
                 tables.push(t);
             });
         });
@@ -636,7 +665,8 @@
     // a la izquierda; a la derecha las rectangulares arriba y las cuadradas abajo.
     // Hasta 4 personas -> cuadrada; de 5 a 16 -> una rectangular; más de 16 -> redondas de 10.
     function buildAutoLayout(paxList, canvas) {
-        const MARGIN = 16, GAP = 10, ROUND = 92, ZONE_GAP = 28;
+        const cell = canvas.cell || { round: 92, large: 170, medium: 130, small: 98, row: 0 };
+        const MARGIN = 16, GAP = 10, ROUND = cell.round, ZONE_GAP = 28;
         const W = canvas.clientWidth - MARGIN * 2;
         const H = canvas.clientHeight - MARGIN * 2;
         const stamp = Date.now();
@@ -686,8 +716,8 @@
         const medium = rest.filter(p => people(p) > 4 && people(p) <= 8);
         const small = rest.filter(p => people(p) <= 4);
         // Alto de fila ajustado para que quepa toda la sala sin bajar, sin perder legibilidad
-        const totalRows = Math.ceil(large.length / colsFor(170)) + Math.ceil(medium.length / colsFor(130)) + Math.ceil(small.length / colsFor(98));
-        const rowHeight = Math.min(84, Math.max(66, Math.floor((MARGIN + H - top - 20) / Math.max(1, totalRows)) - GAP));
+        const totalRows = Math.ceil(large.length / colsFor(cell.large)) + Math.ceil(medium.length / colsFor(cell.medium)) + Math.ceil(small.length / colsFor(cell.small));
+        const rowHeight = cell.row || Math.min(84, Math.max(66, Math.floor((MARGIN + H - top - 20) / Math.max(1, totalRows)) - GAP));
         const placeBlock = (list, type, minWidth, height) => {
             if (!list.length) return;
             const cols = colsFor(minWidth);
@@ -701,9 +731,9 @@
             }));
             top += Math.ceil(list.length / cols) * (height + GAP) + 10;
         };
-        placeBlock(large, "rect", 170, rowHeight);
-        placeBlock(medium, "rect", 130, rowHeight);
-        placeBlock(small, "square", 98, rowHeight);
+        placeBlock(large, "rect", cell.large, rowHeight);
+        placeBlock(medium, "rect", cell.medium, rowHeight);
+        placeBlock(small, "square", cell.small, rowHeight);
         return tables;
     }
 
@@ -747,10 +777,18 @@
         if (salon) {
             // Dentro del salón: deja libre el paso de las puertas laterales y esquiva las columnas
             const side = 1.2 * PX_M;
-            tables = buildAutoLayout(paxList, { clientWidth: salon.ancho * PX_M - side, clientHeight: salon.alto * PX_M });
+            tables = buildAutoLayout(paxList, { clientWidth: salon.ancho * PX_M - side, clientHeight: salon.alto * PX_M,
+                cell: { round: 124, large: 232, medium: 160, small: 80, row: 96 } }); // hueco de cada mesa con sus sillas
             const free = decor.filter(z => z.type === "zona" && /escenario/i.test(z.label)).reduce((m, z) => Math.max(m, z.y + z.customHeight), BORDE_M * PX_M);
             tables.forEach(t => { t.x = Math.round(t.x + BORDE_M * PX_M + side); t.y = Math.round(t.y + free); });
             avoidColumns(tables, salon);
+            // Cada mesa, a su tamaño real y centrada en su hueco (la cuadrada, arriba: el nombre va debajo)
+            tables.forEach(t => {
+                const size = realSize(t.type, t.type === "round" ? 10 : t.seats);
+                t.x = Math.round(t.x + (t.customWidth - size.customWidth) / 2);
+                t.y = Math.round(t.y + (t.type === "square" ? 12 : (t.customHeight - size.customHeight) / 2));
+                Object.assign(t, size);
+            });
         } else {
             const canvas = document.getElementById("mapCanvas");
             tables = buildAutoLayout(paxList, { clientWidth: Math.max(700, canvas.clientWidth || 1000), clientHeight: Math.max(480, canvas.clientHeight || 560) });

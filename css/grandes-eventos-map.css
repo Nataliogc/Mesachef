@@ -110,7 +110,7 @@
 .map-table { background: #fff; border: 1.5px solid #94a3b8; padding: 4px 6px; gap: 2px; box-sizing: border-box; }
 .map-table.rect { border-color: #3b82f6; background: #eff6ff; border-radius: 8px; }
 .map-table.square { border-color: #0d9488; background: #f0fdfa; border-radius: 8px; }
-.map-table.round { border-color: #6366f1; background: #eef2ff; padding: 6px; }
+.map-table.round { border-color: #6366f1; background: #eef2ff; padding: 3px; }
 .map-table.group-0 { border-color: #d97706; background: #fffbeb; }
 .map-table.zona {
     background: #334155; border-color: #334155; color: #fff; border-radius: 4px; box-shadow: none; padding: 0;
@@ -118,6 +118,16 @@
 }
 .map-table.zona.is-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
 .map-table.zona.is-salida { background: #15803d; border-color: #15803d; font-size: 10px; letter-spacing: .04em; }
+/* Mesa cuadrada a escala real: la forma y el nombre van aparte */
+.map-table.square.is-real { background: none; border: none; box-shadow: none; overflow: visible; padding: 0; gap: 1px; z-index: 1; }
+.map-table.is-real .mt-shape { position: absolute; inset: 0; z-index: -1; box-sizing: border-box; border: 1.5px solid #0d9488; background: #f0fdfa; border-radius: 3px; }
+.map-table.is-real.is-giro .mt-shape { transform: rotate(45deg); }
+.map-table.is-real.is-empty .mt-shape { border: 1.5px dashed #94a3b8; background: #fff; }
+.map-table.is-real.is-over .mt-shape { border-color: #dc2626; background: #fee2e2; }
+.map-table.is-real .mt-num { font-size: 13px; }
+.map-table.is-real .mt-pax { font-size: 9px; }
+.mt-tag { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); width: 68px; text-align: center; font-size: 9.5px; font-weight: 700; line-height: 1.05; color: #0f172a; }
+.map-table.is-giro .mt-tag { top: calc(100% + 9px); }
 .salon-fondo { position: absolute; left: 0; top: 0; pointer-events: none; }
 .map-table.is-empty { border-style: dashed; border-color: #94a3b8; background: #fff; }
 .map-table.is-over { border-color: #dc2626; background: #fee2e2; }
