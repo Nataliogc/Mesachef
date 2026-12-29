@@ -112,6 +112,11 @@
 .map-table.square { border-color: #0d9488; background: #f0fdfa; border-radius: 8px; }
 .map-table.round { border-color: #6366f1; background: #eef2ff; padding: 6px; }
 .map-table.group-0 { border-color: #d97706; background: #fffbeb; }
+.map-table.zona {
+    background: #334155; border-color: #334155; color: #fff; border-radius: 4px; box-shadow: none; padding: 0;
+    font-size: 11px; font-weight: 700; letter-spacing: .12em;
+}
+.map-table.zona.is-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
 .map-table.is-empty { border-style: dashed; border-color: #94a3b8; background: #fff; }
 .map-table.is-over { border-color: #dc2626; background: #fee2e2; }
 .mt-num { font-size: 14px; font-weight: 800; color: #0f172a; line-height: 1; }

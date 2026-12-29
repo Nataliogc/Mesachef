@@ -131,6 +131,9 @@
         document.getElementById("btnAddSquare")?.addEventListener("click", () => addTable("square"));
         document.getElementById("btnAddRect")?.addEventListener("click", () => addTable("rect"));
         document.getElementById("btnAutoLayout")?.addEventListener("click", autoGenerateLayout);
+        const fileInput = document.getElementById("filePlano");
+        document.getElementById("btnLoadPlan")?.addEventListener("click", () => fileInput?.click());
+        fileInput?.addEventListener("change", loadPlanFile);
         document.getElementById("btnSaveMap")?.addEventListener("click", saveMap);
 
         document.getElementById("searchUnassigned")?.addEventListener("input", (e) => {
@@ -167,7 +170,7 @@
 
         const filtered = unassigned.filter(p =>
             (p.titular || "").toLowerCase().includes(unassignedFilter) ||
-            (p.referencia || "").toLowerCase().includes(unassignedFilter)
+            (p.referencia || p.paygoldRef || "").toLowerCase().includes(unassignedFilter)
         );
 
         if (filtered.length === 0) {
@@ -191,7 +194,7 @@
                     ${p.titular}
                 </div>
                 <div style="display:flex; justify-content:space-between; margin-top:4px; font-size:11px; color:#64748b;">
-                    <span>Ref: ${p.referencia}</span>
+                    <span>${p.referencia || p.paygoldRef ? `Ref: ${p.referencia || p.paygoldRef}` : ''}</span>
                     <span style="background:#e0f2fe; color:#0369a1; padding:1px 4px; border-radius:4px; font-weight:bold;">${totalPax} pax</span>
                 </div>
             `;
@@ -221,7 +224,7 @@
             type,
             x: 50,
             y: 50,
-            label: (mapTables.length + 1).toString(),
+            label: (mapTables.filter(m => m.type !== "zona").length + 1).toString(),
             seats: type === 'rect' ? 12 : (type === 'round' ? 10 : 4),
             assignment: null
         };
@@ -250,6 +253,17 @@
         el.style.left = t.x + "px";
         el.style.top = t.y + "px";
         el.dataset.id = t.id;
+
+        if (t.type === "zona") {
+            if ((t.customHeight || 0) > (t.customWidth || 0)) el.classList.add("is-vertical");
+            el.textContent = t.label;
+            el.addEventListener("dblclick", (e) => {
+                e.stopPropagation();
+                if (confirm(`¿Quitar "${t.label}" del plano?`)) { mapTables = mapTables.filter(x => x.id !== t.id); refreshAll(); }
+            });
+            canvas.appendChild(el);
+            return;
+        }
 
         if (!p) el.classList.add("is-empty");
         if (isOver) el.classList.add("is-over");
@@ -398,6 +412,85 @@
             console.error(e);
             alert("Error al guardar plano: " + e.message);
         }
+    }
+
+    // --- Cargar un plano desde archivo ---
+    // { "tipo": "mesachef-plano", "zonas": [{ "texto", "puesto": [x, y, ancho, alto] }], "mesas": [{ "titular", "forma", "puestos": [[x, y, ancho, alto], ...] }] }
+    // Varios puestos = un grupo repartido en varias mesas. El archivo no va en el repositorio (nombres de clientes).
+    async function loadPlanFile(e) {
+        const file = e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        if (!currentEvent) { alert("Espera a que se cargue el evento."); return; }
+        let plan;
+        try { plan = JSON.parse(await file.text()); } catch (err) { plan = null; }
+        if (!plan || plan.tipo !== "mesachef-plano" || !Array.isArray(plan.mesas)) {
+            alert("Ese archivo no es un plano de MesaChef.");
+            return;
+        }
+        if (mapTables.length && !confirm("Esto sustituye las mesas que hay ahora en pantalla. ¿Continuar?")) return;
+
+        const { tables, notInEvent, notInPlan } = buildFromPlan(plan.mesas, currentParticipants);
+        // Referencias de la sala (escenario, puerta, ventanas): se mueven como una mesa, sin plazas
+        const zones = (Array.isArray(plan.zonas) ? plan.zonas : [])
+            .filter(z => z && Array.isArray(z.puesto) && z.puesto.length >= 4 && z.puesto.every(Number.isFinite))
+            .map((z, i) => ({
+                id: `zona_${i + 1}_${Date.now()}`, type: "zona", label: String(z.texto || "").slice(0, 40),
+                x: z.puesto[0], y: z.puesto[1], customWidth: z.puesto[2], customHeight: z.puesto[3], seats: 0
+            }));
+        mapTables = [...zones, ...tables];
+        refreshAll();
+        const msg = ["Plano cargado. Mueve las mesas que quieras y pulsa Guardar."];
+        if (notInPlan.length) msg.push("Sin mesa (están a la izquierda):\n- " + notInPlan.join("\n- "));
+        if (notInEvent.length) msg.push("Están en el plano, pero no en el evento:\n- " + notInEvent.join("\n- "));
+        alert(msg.join("\n\n"));
+    }
+
+    function buildFromPlan(entries, participants) {
+        const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+        const used = new Set();
+        const found = new Map();
+        const take = (entry, test) => {
+            const hits = participants.filter(p => !used.has(p.id) && test(norm(p.titular)));
+            if (hits.length !== 1) return;
+            used.add(hits[0].id);
+            found.set(entry, hits[0]);
+        };
+        // Primero los nombres idénticos; después los que empiezan igual (p. ej. "ANA RUIZ" y "ANA RUIZ/LUIS GIL")
+        entries.forEach(en => { const n = norm(en.titular); take(en, x => x === n); });
+        entries.filter(en => !found.has(en)).forEach(en => {
+            const n = norm(en.titular);
+            if (n) take(en, x => x && (x.startsWith(n + " ") || n.startsWith(x + " ")));
+        });
+
+        const stamp = Date.now();
+        const tables = [];
+        const notInEvent = [];
+        let number = 0;
+        entries.forEach(en => {
+            const p = found.get(en);
+            if (!p) { notInEvent.push(String(en.titular)); return; }
+            const type = ["round", "square", "rect"].includes(en.forma) ? en.forma : "rect";
+            const total = (parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0);
+            const spots = (en.puestos || []).filter(s => Array.isArray(s) && s.length >= 4 && s.every(Number.isFinite));
+            if (!spots.length) { used.delete(p.id); return; }
+            number++;
+            spots.forEach(([x, y, w, h], i) => {
+                const split = spots.length > 1;
+                const pax = Math.floor(total / spots.length) + (i < total % spots.length ? 1 : 0);
+                const t = {
+                    id: `plan_${number}_${i + 1}_${stamp}`, type, x, y, customWidth: w, customHeight: h,
+                    label: split ? `${number}.${i + 1}` : String(number),
+                    seats: type === "round" ? Math.max(10, pax) : (type === "square" ? Math.max(4, pax) : pax),
+                    assignment: p.id
+                };
+                if (split) t.pax = pax;
+                tables.push(t);
+            });
+        });
+        const notInPlan = participants.filter(p => !used.has(p.id)).map(p => p.titular || "Sin nombre");
+        return { tables, notInEvent, notInPlan };
     }
 
     // Reparte la sala como el plano en papel: grupos grandes (buses) en columnas de redondas

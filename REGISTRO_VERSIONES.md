@@ -13,13 +13,31 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.45`
+- **Versión:** `v10.8.1`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.8.1] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: el plano cargado puede mostrar referencias de la sala (escenario, puerta, ventanas), que también se pueden mover o quitar
+
+### [v10.8.0] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Plano de mesas: botón «Cargar plano» para colocar a cada cliente en su sitio a partir de un archivo; avisa de quién falta o sobra, y las mesas se pueden mover antes de guardar
+
+### [v10.7.46] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: la lista de clientes muestra su referencia (GE-…) en vez de "undefined" y se puede buscar por ella
 
 ### [v10.7.45] - 29/12/2026
 - **Módulos:** grandes eventos (informes, historial de pagos, plano de mesas)

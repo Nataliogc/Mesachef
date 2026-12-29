@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="Img/mesa-chef-192.png" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/styles.css" />
-    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.7.45" />
+    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.8.1" />
 
     <!-- Firebase Scripts -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -55,6 +55,8 @@
                     <button id="btnAddSquare" class="btn-secondary" style="font-size:12px;">+ Cuadrada</button>
                     <button id="btnAddRect" class="btn-secondary" style="font-size:12px;">+ Rectangular</button>
                     <div style="flex:1;"></div>
+                    <input type="file" id="filePlano" accept=".json,application/json" hidden>
+                    <button id="btnLoadPlan" class="btn-secondary" style="font-size:12px;" title="Coloca las mesas según un archivo de plano">📂 Cargar plano</button>
                     <button id="btnAutoLayout" class="btn-primary"
                         style="background: linear-gradient(135deg, #6366f1, #8b5cf6); border:none;">✨ Auto</button>
                     <button id="btnSaveMap" class="btn-primary">Guardar</button>
@@ -68,7 +70,7 @@
         </div>
     </div>
 
-    <script src="js/plano-evento.js?v=10.7.45"></script>
+    <script src="js/plano-evento.js?v=10.8.1"></script>
 </body>
 
 </html>
