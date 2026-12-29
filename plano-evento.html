@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="Img/mesa-chef-192.png" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/styles.css" />
-    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.8.1" />
+    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.9.0" />
 
     <!-- Firebase Scripts -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -50,11 +50,16 @@
             <!-- MAIN: Map Canvas -->
             <div style="flex: 1; display: flex; flex-direction: column;">
                 <!-- Toolbar -->
-                <div class="map-toolbar" style="margin-bottom: 12px;">
+                <div class="map-toolbar" style="flex-wrap:wrap; margin-bottom: 12px;">
                     <button id="btnAddRound" class="btn-secondary" style="font-size:12px;">+ Redonda</button>
                     <button id="btnAddSquare" class="btn-secondary" style="font-size:12px;">+ Cuadrada</button>
                     <button id="btnAddRect" class="btn-secondary" style="font-size:12px;">+ Rectangular</button>
+                    <select id="selSalon" class="form-input" style="font-size:12px; width:auto; height:32px; padding:0 8px;" title="Dibuja el salón de fondo, a escala">
+                        <option value="">Salón: sin fondo</option>
+                    </select>
+                    <button id="btnZoom" class="btn-secondary" style="font-size:12px;">🔍 Ver todo</button>
                     <div style="flex:1;"></div>
+                    <button id="btnPrintPlan" class="btn-secondary" style="font-size:12px;">🖨 Imprimir</button>
                     <input type="file" id="filePlano" accept=".json,application/json" hidden>
                     <button id="btnLoadPlan" class="btn-secondary" style="font-size:12px;" title="Coloca las mesas según un archivo de plano">📂 Cargar plano</button>
                     <button id="btnAutoLayout" class="btn-primary"
@@ -70,7 +75,8 @@
         </div>
     </div>
 
-    <script src="js/plano-evento.js?v=10.8.1"></script>
+    <script src="js/salones-guadiana.js?v=10.9.0"></script>
+    <script src="js/plano-evento.js?v=10.9.0"></script>
 </body>
 
 </html>

@@ -68,6 +68,8 @@
             mapTables = currentEvent.layout || [];
             mapTables.forEach(t => { if (t.assignment === undefined) delete t.assignment; });
 
+            setSalon(mapTables.find(t => t.type === "salon")?.salon);
+
             // Load Participants
             const snap = await participantesRef.where("eventoId", "==", currentEventId).get();
             currentParticipants = [];
@@ -85,6 +87,7 @@
 
             // Initial Render
             refreshAll();
+            applyZoom(false);
 
         } catch (e) {
             console.error(e);
@@ -132,6 +135,13 @@
         document.getElementById("btnAddRect")?.addEventListener("click", () => addTable("rect"));
         document.getElementById("btnAutoLayout")?.addEventListener("click", autoGenerateLayout);
         const fileInput = document.getElementById("filePlano");
+        const selSalon = document.getElementById("selSalon");
+        if (selSalon) {
+            Object.entries(SALONES).forEach(([id, s]) => selSalon.add(new Option(s.nombre, id)));
+            selSalon.addEventListener("change", () => { setSalon(selSalon.value); refreshAll(); applyZoom(false); });
+        }
+        document.getElementById("btnZoom")?.addEventListener("click", () => applyZoom(zoom === 1));
+        document.getElementById("btnPrintPlan")?.addEventListener("click", printPlan);
         document.getElementById("btnLoadPlan")?.addEventListener("click", () => fileInput?.click());
         fileInput?.addEventListener("change", loadPlanFile);
         document.getElementById("btnSaveMap")?.addEventListener("click", saveMap);
@@ -151,7 +161,118 @@
         }
     }
 
+    // --- Salón de fondo (js/salones-guadiana.js, medidas en metros) ---
+    const SALONES = window.SALONES_GUADIANA || {};
+    const PX_M = 48;     // píxeles por metro
+    const BORDE_M = 1;   // margen alrededor del salón, donde se ven puertas y pasillos
+    let zoom = 1;
+
+    const isDecor = t => t.type === "zona" || t.type === "salon";
+    const currentSalon = () => mapTables.find(t => t.type === "salon" && SALONES[t.salon]);
+
+    function getLayer() {
+        const canvas = document.getElementById("mapCanvas");
+        let layer = document.getElementById("mapLayer");
+        if (!layer) {
+            layer = document.createElement("div");
+            layer.id = "mapLayer";
+            layer.style.cssText = "position:absolute; left:0; top:0; transform-origin:0 0;";
+            canvas.innerHTML = "";
+            canvas.appendChild(layer);
+        }
+        return layer;
+    }
+
+    // Cada salón tiene su fondo: sale del salón elegido en el evento
+    function eventSalon() {
+        if (/cumbria/i.test(currentEvent?.hotel || "")) return "";
+        const name = String(currentEvent?.salonId || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+        const KEYS = { alarcos: /alarcos/, toledo: /toledo/, granada: /granada/, calatrava: /calatrava/, carmen: /carmen/, ciruela: /ciruela/, santamaria: /(santa|sta\.?)\s*maria/ };
+        const hits = Object.keys(KEYS).filter(k => SALONES[k] && KEYS[k].test(name));
+        return hits.length === 1 ? hits[0] : "";
+    }
+
+    function setSalon(id) {
+        id = eventSalon() || id;
+        mapTables = mapTables.filter(t => t.type !== "salon");
+        if (SALONES[id]) mapTables.unshift({ id: "salon_fondo", type: "salon", salon: id, label: SALONES[id].nombre, x: 0, y: 0, seats: 0 });
+    }
+
+    function salonSize(s) {
+        return { w: Math.round((s.ancho + BORDE_M * 2) * PX_M), h: Math.round((s.alto + BORDE_M * 2) * PX_M) };
+    }
+
+    function salonSvg(s) {
+        const { w, h } = salonSize(s);
+        return `<svg width="${w}" height="${h}" viewBox="${s.x0 - BORDE_M} ${s.y0 - BORDE_M} ${s.ancho + BORDE_M * 2} ${s.alto + BORDE_M * 2}" style="display:block">
+            <polygon points="${s.planta.map(p => p.join(",")).join(" ")}" fill="#fff"/>
+            <path d="${s.d}" fill="none" stroke="#475569" stroke-width="0.05"/>
+            ${s.columnas.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#475569"/>`).join("")}
+        </svg>`;
+    }
+
+    // Tamaño real de todo lo dibujado, sin zoom
+    function contentSize() {
+        const s = currentSalon();
+        const base = s ? salonSize(SALONES[s.salon]) : { w: 0, h: 0 };
+        mapTables.filter(t => t.type !== "salon").forEach(t => {
+            base.w = Math.max(base.w, t.x + (t.customWidth || 120) + 10);
+            base.h = Math.max(base.h, t.y + (t.customHeight || 80) + 10);
+        });
+        return base;
+    }
+
+    function applyZoom(fit) {
+        const canvas = document.getElementById("mapCanvas");
+        const size = contentSize();
+        zoom = fit && size.w ? Math.min(1, (canvas.clientWidth - 4) / size.w, (canvas.clientHeight - 4) / size.h) : 1;
+        const layer = getLayer();
+        layer.style.transform = `scale(${zoom})`;
+        layer.style.left = (currentSalon() ? Math.max(0, Math.floor((canvas.clientWidth - size.w * zoom) / 2)) : 0) + "px";
+        const btn = document.getElementById("btnZoom");
+        if (btn) btn.textContent = zoom < 1 ? "🔍 Tamaño normal" : "🔍 Ver todo";
+    }
+
+    function printPlan() {
+        if (!mapTables.length) { alert("No hay nada que imprimir todavía."); return; }
+        const { w, h } = contentSize();
+        const landscape = w > h;
+        const [pw, ph] = landscape ? [1040, 640] : [710, 965]; // A4 con márgenes de 10 mm, menos el título
+        const scale = Math.min(pw / w, ph / h);
+        const win = window.open("", "_blank");
+        if (!win) { alert("El navegador ha bloqueado la ventana de impresión. Permite las ventanas emergentes."); return; }
+        // Copia los estilos ya cargados para no depender de una descarga antes de imprimir
+        const css = [...document.styleSheets].filter(x => /grandes-eventos-map/.test(x.href || ""))
+            .flatMap(x => [...x.cssRules].map(r => r.cssText)).join("\n");
+        const title = document.getElementById("evtTitle").textContent;
+        const s = currentSalon();
+        win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title></title>
+            <style>${css}</style>
+            <style>
+                @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
+                body { margin: 0; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                h1 { font-size: 17px; margin: 0; } p { font-size: 12px; margin: 2px 0 8px; color: #475569; }
+                .hoja { position: relative; width: ${Math.floor(w * scale)}px; height: ${Math.floor(h * scale)}px; overflow: hidden; margin: 0 auto; }
+                .map-table { box-shadow: none; }
+            </style></head><body><h1></h1><p></p><div class="hoja"></div></body></html>`);
+        win.document.close();
+        win.document.title = `Plano - ${title}`;
+        win.document.querySelector("h1").textContent = title;
+        win.document.querySelector("p").textContent =
+            [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`].filter(Boolean).join(" · ");
+        const copy = win.document.importNode(getLayer(), true);
+        copy.style.transform = `scale(${scale})`;
+        copy.style.left = "0";
+        win.document.querySelector(".hoja").appendChild(copy);
+        setTimeout(() => { win.focus(); win.print(); }, 700);
+    }
+
     function refreshAll() {
+        const sel = document.getElementById("selSalon");
+        if (sel) {
+            sel.value = currentSalon()?.salon || "";
+            sel.style.display = eventSalon() ? "none" : ""; // solo se elige si el evento no tiene un salón conocido
+        }
         renderMap();
         renderSidebar();
     }
@@ -212,8 +333,7 @@
 
     // --- Map Logic ---
     function renderMap() {
-        const canvas = document.getElementById("mapCanvas");
-        canvas.innerHTML = "";
+        getLayer().innerHTML = "";
         mapTables.forEach(t => renderTableElement(t));
     }
 
@@ -224,7 +344,7 @@
             type,
             x: 50,
             y: 50,
-            label: (mapTables.filter(m => m.type !== "zona").length + 1).toString(),
+            label: (mapTables.filter(m => !isDecor(m)).length + 1).toString(),
             seats: type === 'rect' ? 12 : (type === 'round' ? 10 : 4),
             assignment: null
         };
@@ -233,8 +353,15 @@
     }
 
     function renderTableElement(t) {
-        const canvas = document.getElementById("mapCanvas");
+        const canvas = getLayer();
         const el = document.createElement("div");
+        if (t.type === "salon") {
+            if (!SALONES[t.salon]) return;
+            el.className = "salon-fondo";
+            el.innerHTML = salonSvg(SALONES[t.salon]);
+            canvas.prepend(el);
+            return;
+        }
         el.id = t.id;
         el.className = `map-table ${t.type}`;
 
@@ -256,6 +383,7 @@
 
         if (t.type === "zona") {
             if ((t.customHeight || 0) > (t.customWidth || 0)) el.classList.add("is-vertical");
+            if (t.tono === "salida") el.classList.add("is-salida");
             el.textContent = t.label;
             el.addEventListener("dblclick", (e) => {
                 e.stopPropagation();
@@ -265,6 +393,8 @@
             return;
         }
 
+        if (t.customHeight >= 76 && t.customWidth >= 105) el.classList.add("is-large");
+        if (t.customWidth >= 140) el.classList.add("is-wide");
         if (!p) el.classList.add("is-empty");
         if (isOver) el.classList.add("is-over");
         if (p && isSplit) el.classList.add("group-" + ((parseInt(t.label) || 0) % 2));
@@ -350,11 +480,10 @@
 
     function mapDragMove(e) {
         if (!isDraggingTable || !dragTarget) return;
-        const canvas = document.getElementById("mapCanvas");
-        const canvasRect = canvas.getBoundingClientRect();
-        // Cuenta el desplazamiento del lienzo y ajusta a una rejilla de 10 px para alinear
-        let x = e.clientX - canvasRect.left + canvas.scrollLeft - dragOffset.x;
-        let y = e.clientY - canvasRect.top + canvas.scrollTop - dragOffset.y;
+        const layerRect = getLayer().getBoundingClientRect();
+        // Cuenta el desplazamiento y el zoom del lienzo y ajusta a una rejilla de 10 px para alinear
+        let x = (e.clientX - layerRect.left - dragOffset.x) / zoom;
+        let y = (e.clientY - layerRect.top - dragOffset.y) / zoom;
         x = Math.max(0, Math.round(x / 10) * 10);
         y = Math.max(0, Math.round(y / 10) * 10);
         dragTarget.style.left = x + "px";
@@ -430,16 +559,26 @@
         }
         if (mapTables.length && !confirm("Esto sustituye las mesas que hay ahora en pantalla. ¿Continuar?")) return;
 
+        // Con "unidad": "m", los puestos van en metros desde la esquina superior izquierda del salón
+        if (plan.unidad === "m") {
+            const toPx = ([x, y, w, h]) => [(x + BORDE_M) * PX_M, (y + BORDE_M) * PX_M, w * PX_M, h * PX_M].map(Math.round);
+            [...plan.mesas.map(m => m.puestos || []), ...(plan.zonas || []).map(z => [z.puesto])].forEach(list =>
+                list.forEach(s => { if (Array.isArray(s)) s.splice(0, 4, ...toPx(s)); }));
+        }
         const { tables, notInEvent, notInPlan } = buildFromPlan(plan.mesas, currentParticipants);
         // Referencias de la sala (escenario, puerta, ventanas): se mueven como una mesa, sin plazas
         const zones = (Array.isArray(plan.zonas) ? plan.zonas : [])
             .filter(z => z && Array.isArray(z.puesto) && z.puesto.length >= 4 && z.puesto.every(Number.isFinite))
             .map((z, i) => ({
                 id: `zona_${i + 1}_${Date.now()}`, type: "zona", label: String(z.texto || "").slice(0, 40),
-                x: z.puesto[0], y: z.puesto[1], customWidth: z.puesto[2], customHeight: z.puesto[3], seats: 0
+                x: z.puesto[0], y: z.puesto[1], customWidth: z.puesto[2], customHeight: z.puesto[3], seats: 0,
+                ...(z.tono === "salida" ? { tono: "salida" } : {})
             }));
+        const keepSalon = plan.salon || currentSalon()?.salon;
         mapTables = [...zones, ...tables];
+        setSalon(keepSalon);
         refreshAll();
+        applyZoom(false);
         const msg = ["Plano cargado. Mueve las mesas que quieras y pulsa Guardar."];
         if (notInPlan.length) msg.push("Sin mesa (están a la izquierda):\n- " + notInPlan.join("\n- "));
         if (notInEvent.length) msg.push("Están en el plano, pero no en el evento:\n- " + notInEvent.join("\n- "));
@@ -498,8 +637,8 @@
     // Hasta 4 personas -> cuadrada; de 5 a 16 -> una rectangular; más de 16 -> redondas de 10.
     function buildAutoLayout(paxList, canvas) {
         const MARGIN = 16, GAP = 10, ROUND = 92, ZONE_GAP = 28;
-        const W = Math.max(700, (canvas.clientWidth || 1000)) - MARGIN * 2;
-        const H = Math.max(480, (canvas.clientHeight || 560)) - MARGIN * 2;
+        const W = canvas.clientWidth - MARGIN * 2;
+        const H = canvas.clientHeight - MARGIN * 2;
         const stamp = Date.now();
         const tables = [];
         const people = p => (parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0);
@@ -568,6 +707,27 @@
         return tables;
     }
 
+    // Baja cada fila que pise una columna, y con ella las siguientes
+    function avoidColumns(tables, salon) {
+        const cols = salon.columnas.map(([x, y, r]) => ({
+            x: (x - salon.x0 + BORDE_M) * PX_M, y: (y - salon.y0 + BORDE_M) * PX_M, r: r * PX_M + 4
+        }));
+        [tables.filter(t => t.type === "round"), tables.filter(t => t.type !== "round")].forEach(zone => {
+            let shift = 0;
+            [...new Set(zone.map(t => t.y))].sort((a, b) => a - b).forEach(rowY => {
+                const row = zone.filter(t => t.y === rowY && !t._ok);
+                let hit;
+                do {
+                    hit = cols.find(c => row.some(t => c.x + c.r > t.x && c.x - c.r < t.x + t.customWidth
+                        && c.y + c.r > rowY + shift && c.y - c.r < rowY + shift + t.customHeight));
+                    if (hit) shift = Math.ceil(hit.y + hit.r - rowY) + 2;
+                } while (hit);
+                row.forEach(t => { t.y = rowY + shift; t._ok = true; });
+            });
+        });
+        tables.forEach(t => delete t._ok);
+    }
+
     // --- SMART AI WITH SPLITTING ---
     function autoGenerateLayout() {
         if (!confirm("⚠️ Esto borrará el plano actual y generará uno nuevo. ¿Continuar?")) return;
@@ -581,8 +741,23 @@
             return;
         }
 
-        mapTables = buildAutoLayout(paxList, document.getElementById("mapCanvas"));
+        const decor = mapTables.filter(isDecor);
+        const salon = currentSalon() && SALONES[currentSalon().salon];
+        let tables;
+        if (salon) {
+            // Dentro del salón: deja libre el paso de las puertas laterales y esquiva las columnas
+            const side = 1.2 * PX_M;
+            tables = buildAutoLayout(paxList, { clientWidth: salon.ancho * PX_M - side, clientHeight: salon.alto * PX_M });
+            const free = decor.filter(z => z.type === "zona" && /escenario/i.test(z.label)).reduce((m, z) => Math.max(m, z.y + z.customHeight), BORDE_M * PX_M);
+            tables.forEach(t => { t.x = Math.round(t.x + BORDE_M * PX_M + side); t.y = Math.round(t.y + free); });
+            avoidColumns(tables, salon);
+        } else {
+            const canvas = document.getElementById("mapCanvas");
+            tables = buildAutoLayout(paxList, { clientWidth: Math.max(700, canvas.clientWidth || 1000), clientHeight: Math.max(480, canvas.clientHeight || 560) });
+        }
+        mapTables = [...decor, ...tables];
         refreshAll();
+        applyZoom(false);
     }
 
 })();

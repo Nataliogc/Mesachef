@@ -117,6 +117,8 @@
     font-size: 11px; font-weight: 700; letter-spacing: .12em;
 }
 .map-table.zona.is-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
+.map-table.zona.is-salida { background: #15803d; border-color: #15803d; font-size: 10px; letter-spacing: .04em; }
+.salon-fondo { position: absolute; left: 0; top: 0; pointer-events: none; }
 .map-table.is-empty { border-style: dashed; border-color: #94a3b8; background: #fff; }
 .map-table.is-over { border-color: #dc2626; background: #fee2e2; }
 .mt-num { font-size: 14px; font-weight: 800; color: #0f172a; line-height: 1; }
@@ -128,3 +130,8 @@
 .map-table.round .mt-name { max-width: 92%; font-size: 9.5px; }
 .mt-pax { font-size: 10.5px; font-weight: 700; color: #475569; line-height: 1; white-space: nowrap; }
 .map-table.is-over .mt-pax { color: #b91c1c; }
+.map-table.is-large .mt-num { font-size: 16px; }
+.map-table.is-large { padding: 3px 5px; }
+.map-table.square.is-large .mt-name, .map-table.rect.is-large .mt-name { font-size: 10.5px; -webkit-line-clamp: 3; }
+.map-table.rect.is-large.is-wide .mt-name { font-size: 13px; }
+.map-table.is-large .mt-pax { font-size: 12px; }

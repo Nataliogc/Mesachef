@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.8.1`
+- **Versión:** `v10.9.0`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.9.0] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Plano de mesas: cada salón del Guadiana tiene su propio fondo a escala, que sale solo según el salón del evento, con paredes, puertas y columnas (sacados del plano del hotel); Auto respeta el salón y esquiva las columnas; botones para ver todo e imprimir en A4
 
 ### [v10.8.1] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)
