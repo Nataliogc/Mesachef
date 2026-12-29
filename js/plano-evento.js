@@ -201,7 +201,8 @@
 
     function setSalon(id) {
         id = eventSalon() || id;
-        mapTables = mapTables.filter(t => t.type !== "salon");
+        const fixed = (SALONES[id]?.fijos || []).map(f => f.texto);
+        mapTables = mapTables.filter(t => t.type !== "salon" && !(t.type === "zona" && fixed.includes(t.label)));
         if (SALONES[id]) mapTables.unshift({ id: "salon_fondo", type: "salon", salon: id, label: SALONES[id].nombre, x: 0, y: 0, seats: 0 });
     }
 
@@ -221,11 +222,11 @@
 
     // Barra, puertas y salidas: parte fija del salón
     function fixedSvg(f) {
-        const color = { barra: "#92400e", salida: "#15803d" }[f.tipo] || "#334155";
+        const color = { barra: "#92400e", salida: "#15803d", escenario: "#1e293b" }[f.tipo] || "#334155";
         const text = (x, y, size, extra = "") => `<text x="${x}" y="${y}" fill="#fff" font-size="${size}" font-weight="700" text-anchor="middle" dominant-baseline="central" ${extra}>${f.texto}</text>`;
         if (f.puntos) return `<polygon points="${f.puntos.map(p => p.join(",")).join(" ")}" fill="${color}"/>${text(f.rotulo[0], f.rotulo[1], 0.28)}`;
         const [x, y, w, h] = f.caja, cx = x + w / 2, cy = y + h / 2;
-        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.06" fill="${color}"/>${text(cx, cy, 0.25, h > w ? `transform="rotate(-90 ${cx} ${cy})"` : "")}`;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.06" fill="${color}"/>${text(cx, cy, f.tipo === "escenario" ? 0.45 : 0.25, h > w ? `transform="rotate(-90 ${cx} ${cy})"` : "")}`;
     }
 
     // Lo que rodea al salón (cocina, pasillos, aseos...): solo se ve con "Ver todo"
@@ -627,7 +628,9 @@
         }
         const { tables, notInEvent, notInPlan } = buildFromPlan(plan.mesas, currentParticipants);
         // Referencias de la sala (escenario, puerta, ventanas): se mueven como una mesa, sin plazas
+        const fixed = (SALONES[eventSalon() || plan.salon]?.fijos || []).map(f => f.texto);
         const zones = (Array.isArray(plan.zonas) ? plan.zonas : [])
+            .filter(z => z && !fixed.includes(z.texto)) // lo que ya lleva dibujado el salón no se repite
             .filter(z => z && Array.isArray(z.puesto) && z.puesto.length >= 4 && z.puesto.every(Number.isFinite))
             .map((z, i) => ({
                 id: `zona_${i + 1}_${Date.now()}`, type: "zona", label: String(z.texto || "").slice(0, 40),
@@ -771,6 +774,73 @@
         return tables;
     }
 
+    // Montaje en calles, como el plano en papel del Salón Puerta de Alarcos: rectangulares a lo largo,
+    // de la fachada hacia el escenario; cuadradas en rombo a continuación; grupos grandes en columnas de
+    // redondas. Medidas en metros. Devuelve null si no caben, y entonces se usa el reparto normal.
+    function buildLanes(paxList, salon) {
+        const c = salon.calles, stamp = Date.now();
+        const GAP = 0.8, ROUND = 1.8, ROUND_STEP = 2.35, SQUARE = 0.8, HALF_DIAG = 0.57;
+        const people = p => (parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0);
+        const px = m => Math.round(m * PX_M);
+        const make = (p, type, cx, cy, w, h, more) => ({
+            type, assignment: p.id, x: px(cx - w / 2 - salon.x0 + BORDE_M), y: px(cy - h / 2 - salon.y0 + BORDE_M),
+            customWidth: px(w), customHeight: px(h), real: true, ...more
+        });
+
+        const big = paxList.filter(p => people(p) > 16);
+        const large = paxList.filter(p => people(p) > 8 && people(p) <= 16);
+        const medium = paxList.filter(p => people(p) > 4 && people(p) <= 8);
+        const small = paxList.filter(p => people(p) <= 4);
+        const groups = [];   // [{ order, tables }], un grupo por participante
+
+        // Redondas: cada grupo en su columna si se puede; si no, seguidas
+        const ys = [];
+        for (let y = c.fondo - 1.6; y >= c.tope + 1.2; y -= ROUND_STEP) ys.push(y);
+        const count = p => Math.ceil(people(p) / 10);
+        const ownColumn = big.length <= c.redondas.length && big.every(p => count(p) <= ys.length);
+        let slot = 0;
+        for (const [i, p] of big.entries()) {
+            if (ownColumn) slot = i * ys.length;
+            const n = count(p), total = people(p), list = [];
+            for (let k = 0; k < n; k++, slot++) {
+                const x = c.redondas[Math.floor(slot / ys.length)];
+                if (x === undefined) return null;
+                list.push(make(p, "round", x, ys[slot % ys.length], ROUND, ROUND, { seats: 10, pax: Math.floor(total / n) + (k < total % n ? 1 : 0) }));
+            }
+            groups.push({ order: -1000 + i, tables: list });
+        }
+
+        // Resto: cada calle se llena desde la fachada; "free" es hasta dónde queda libre
+        const lanes = c.mesas.map((x, i) => ({ x, i, free: c.fondo, blocked: c.libres.filter(b => b[0] === i) }));
+        const start = (lane, length) => {
+            let y = lane.free;
+            for (const [, from, to] of lane.blocked) if (y > from && y - length < to) y = from;
+            return y;
+        };
+        const freest = (length, list) => list.reduce((a, b) => start(b, length) > start(a, length) + 0.01 ? b : a);
+        const putRect = (p, lane) => {
+            const length = rectLength(people(p)), y = start(lane, length);
+            groups.push({ order: lane.i * 100 - y, tables: [make(p, "rect", lane.x, y - length / 2, 1.6, length, { seats: people(p) })] });
+            lane.free = y - length - GAP;
+        };
+        medium.slice(0, lanes.length).forEach((p, i) => putRect(p, lanes[i]));
+        const open = lanes.filter(l => !l.blocked.length);
+        large.forEach(p => putRect(p, freest(rectLength(people(p)), open.length ? open : lanes)));
+        medium.slice(lanes.length).forEach(p => putRect(p, freest(rectLength(people(p)), lanes)));
+        small.forEach(p => {
+            const lane = freest(1.6, lanes), y = start(lane, 1.6);
+            const cy = y - 0.4 - HALF_DIAG;   // el nombre va debajo de la mesa
+            groups.push({ order: lane.i * 100 - y, tables: [make(p, "square", lane.x, cy, SQUARE, SQUARE, { seats: 4, giro: true })] });
+            lane.free = cy - HALF_DIAG - 0.25;
+        });
+        if (lanes.some(l => l.free < c.tope)) return null;
+
+        return groups.sort((a, b) => a.order - b.order).flatMap((g, i) => g.tables.map((t, k) => {
+            const label = g.tables.length > 1 ? `${i + 1}.${k + 1}` : String(i + 1);
+            return { id: `gen_${label}_${stamp}`, label, ...t };
+        }));
+    }
+
     // Baja cada fila que pise una columna, y con ella las siguientes
     function avoidColumns(tables, cols) {
         [tables.filter(t => t.type === "round"), tables.filter(t => t.type !== "round")].forEach(zone => {
@@ -804,28 +874,20 @@
 
         const decor = mapTables.filter(isDecor);
         const salon = currentSalon() && SALONES[currentSalon().salon];
-        let tables;
-        if (salon) {
+        let tables = salon?.calles ? buildLanes(paxList, salon) : null;
+        if (tables) {
+            // Montaje en calles, ya a tamaño real
+        } else if (salon) {
             // Dentro del salón: deja libre el paso de las puertas laterales y esquiva las columnas
             const side = 1.2 * PX_M;
             tables = buildAutoLayout(paxList, { clientWidth: salon.ancho * PX_M - side, clientHeight: salon.alto * PX_M,
-                cell: { round: 124, large: 232, medium: 160, small: 80, row: salon.mesasAbajo ? 84 : 96 } }); // hueco de cada mesa con sus sillas
+                cell: { round: 124, large: 232, medium: 160, small: 80, row: 96 } }); // hueco de cada mesa con sus sillas
             const free = decor.filter(z => z.type === "zona" && /escenario/i.test(z.label)).reduce((m, z) => Math.max(m, z.y + z.customHeight), BORDE_M * PX_M);
             tables.forEach(t => { t.x = Math.round(t.x + BORDE_M * PX_M + side); t.y = Math.round(t.y + free); });
             let cols = salon.columnas.map(([x, y, r]) => ({
                 x: (x - salon.x0 + BORDE_M) * PX_M, y: (y - salon.y0 + BORDE_M) * PX_M, r: r * PX_M + 4
             }));
-            if (salon.mesasAbajo) {
-                // Escenario arriba: mesas largas junto a la fachada, buses del lado de la cocina.
-                // Se esquivan las columnas con la sala girada y después se da la vuelta a todo.
-                const sumY = (salon.alto + BORDE_M - 1.8) * PX_M + Math.min(...tables.map(t => t.y));
-                const sumX = (salon.ancho + BORDE_M * 2 + 0.6) * PX_M;
-                cols = cols.map(c => ({ x: sumX - c.x, y: sumY - c.y, r: c.r }));
-                avoidColumns(tables, cols);
-                tables.forEach(t => { t.x = Math.round(sumX - t.x - t.customWidth); t.y = Math.round(sumY - t.y - t.customHeight); });
-            } else {
-                avoidColumns(tables, cols);
-            }
+            avoidColumns(tables, cols);
             // Cada mesa, a su tamaño real y centrada en su hueco (la cuadrada, arriba: el nombre va debajo)
             tables.forEach(t => {
                 const size = realSize(t.type, t.type === "round" ? 10 : t.seats);

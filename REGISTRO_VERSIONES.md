@@ -13,13 +13,25 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.11.0`
+- **Versión:** `v10.11.2`
 - **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.11.2] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas, Salón Puerta de Alarcos: Auto coloca las mesas largas a lo largo, de la fachada hacia el escenario, las cuadradas en rombo a continuación y los buses en columnas, como en el plano en papel; deja libres las dos puertas
+
+### [v10.11.1] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: el escenario forma parte del fondo del Salón Puerta de Alarcos y sale siempre, sin cargar ningún archivo
 
 ### [v10.11.0] - 29/12/2026
 - **Módulos:** grandes eventos (informes)
