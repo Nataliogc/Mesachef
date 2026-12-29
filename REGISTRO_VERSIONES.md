@@ -13,13 +13,20 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.7.41`
-- **Última Actualización:** 28/12/2026
+- **Versión:** `v10.7.42`
+- **Última Actualización:** 29/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.7.42] - 29/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: se inicia sesión antes de leer el evento (corrige "Missing or insufficient permissions"); no deja guardar si el plano no se ha cargado, para no borrar el existente; Firebase 9.23.0 en esta pantalla, igual que Restaurante, para recuperar la caché sin conexión
+  - Plano de mesas, botón Auto: hasta 4 personas mesa cuadrada, de 5 a 16 una rectangular (antes se partían a partir de 13) y más de 16 redondas de 10; cada tipo empieza en su propia fila
 
 ### [v10.7.41] - 28/12/2026
 - **Módulos:** restaurante, salones

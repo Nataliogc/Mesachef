@@ -30,8 +30,24 @@
         }
 
         initUI();
+        try {
+            await ensureAuth();
+        } catch (e) {
+            console.error("Plano: error de autenticación:", e);
+            alert("No se pudo iniciar sesión para cargar el plano: " + e.message);
+            return;
+        }
         await loadData();
     });
+
+    // Las reglas de Firestore exigen sesión: reutiliza la que haya o abre una anónima
+    async function ensureAuth() {
+        const auth = firebase.auth();
+        const user = await new Promise((resolve, reject) => {
+            const unsubscribe = auth.onAuthStateChanged(u => { unsubscribe(); resolve(u); }, reject);
+        });
+        if (!user) await auth.signInAnonymously();
+    }
 
     async function loadData() {
         try {
@@ -375,6 +391,11 @@
 
     async function saveMap() {
         if (!currentEventId) return;
+        if (!currentEvent) {
+            // Sin datos cargados, guardar borraría el plano existente
+            alert("El plano todavía no se ha cargado. No se ha guardado nada.");
+            return;
+        }
         try {
             const cleanLayout = JSON.parse(JSON.stringify(mapTables));
             await eventosRef.doc(currentEventId).update({ layout: cleanLayout });
@@ -433,15 +454,23 @@
         const gapX = 40;
 
         let tableCounter = 1;
+        let lastKind = null;
 
         paxList.forEach((p, index) => {
             let totalPax = (p.adultos || 0) + (p.ninos || 0);
 
-            // SPLITTING LOGIC
-            // If > 12 -> Split into clusters of Round(10) or Rect(12)
-            // User complained about 447 pax. Split into 10s.
+            // Mismo criterio que el plano en papel:
+            // hasta 4 -> cuadrada; de 5 a 16 -> una rectangular; más de 16 -> redondas de 10
 
-            if (totalPax > 12) {
+            // Cada tipo de mesa empieza en su propia fila
+            const kind = totalPax > 16 ? "round" : (totalPax > 4 ? "rect" : "square");
+            if (lastKind && kind !== lastKind && currentX > padding) {
+                currentX = padding;
+                currentY += rowHeight;
+            }
+            lastKind = kind;
+
+            if (totalPax > 16) {
                 // Split Mode
                 const unitSize = 10;
                 let subIndex = 1;
@@ -481,13 +510,9 @@
 
             } else {
                 // Standard Single Table
-                let type = "round";
-                let seats = totalPax;
-                let width = 80;
-
-                if (totalPax <= 4) { type = "square"; width = 60; seats = Math.max(4, seats); }
-                else if (totalPax <= 10) { type = "round"; width = 80; seats = Math.max(10, seats); }
-                else { type = "rect"; width = 120; seats = 12; } // 11-12 pax
+                const type = kind;
+                const seats = type === "square" ? 4 : totalPax;
+                const width = type === "square" ? 70 : (totalPax > 8 ? 170 : 120);
 
                 if (currentX + width + padding > availableWidth) {
                     currentX = padding;
@@ -503,6 +528,7 @@
                     seats: seats,
                     assignment: p.id
                 };
+                if (type === "rect") t.customWidth = width;
                 mapTables.push(t);
                 currentX += width + gapX;
                 tableCounter++;
