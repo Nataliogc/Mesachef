@@ -215,6 +215,26 @@
             <polygon points="${s.planta.map(p => p.join(",")).join(" ")}" fill="#fff"/>
             <path d="${s.d}" fill="none" stroke="#475569" stroke-width="0.05"/>
             ${s.columnas.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#475569"/>`).join("")}
+            ${(s.fijos || []).map(fixedSvg).join("")}
+        </svg>`;
+    }
+
+    // Barra, puertas y salidas: parte fija del salón
+    function fixedSvg(f) {
+        const color = { barra: "#92400e", salida: "#15803d" }[f.tipo] || "#334155";
+        const text = (x, y, size, extra = "") => `<text x="${x}" y="${y}" fill="#fff" font-size="${size}" font-weight="700" text-anchor="middle" dominant-baseline="central" ${extra}>${f.texto}</text>`;
+        if (f.puntos) return `<polygon points="${f.puntos.map(p => p.join(",")).join(" ")}" fill="${color}"/>${text(f.rotulo[0], f.rotulo[1], 0.28)}`;
+        const [x, y, w, h] = f.caja, cx = x + w / 2, cy = y + h / 2;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="0.06" fill="${color}"/>${text(cx, cy, 0.25, h > w ? `transform="rotate(-90 ${cx} ${cy})"` : "")}`;
+    }
+
+    // Lo que rodea al salón (cocina, pasillos, aseos...): solo se ve con "Ver todo"
+    function surroundSvg(s) {
+        const [x0, y0, x1, y1] = s.vista, w = x1 - x0, h = y1 - y0;
+        return `<svg class="salon-entorno" width="${Math.round(w * PX_M)}" height="${Math.round(h * PX_M)}" viewBox="${x0} ${y0} ${w} ${h}"
+            style="left:${Math.round((x0 - s.x0 + BORDE_M) * PX_M)}px; top:${Math.round((y0 - s.y0 + BORDE_M) * PX_M)}px">
+            <path d="${s.entorno}" fill="none" stroke="#94a3b8" stroke-width="0.06"/>
+            ${s.rotulos.map(([x, y, t]) => `<text x="${x}" y="${y}" font-size="0.85" font-weight="600" fill="#166534" stroke="#f1f5f9" stroke-width="0.25" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${t}</text>`).join("")}
         </svg>`;
     }
 
@@ -231,11 +251,20 @@
 
     function applyZoom(fit) {
         const canvas = document.getElementById("mapCanvas");
-        const size = contentSize();
+        const s = fit && currentSalon() && SALONES[currentSalon().salon];
+        let size = contentSize(), offX = 0, offY = 0;
+        if (s && s.vista) {
+            const [x0, y0, x1, y1] = s.vista;
+            size = { w: (x1 - x0) * PX_M, h: (y1 - y0) * PX_M };
+            offX = (s.x0 - BORDE_M - x0) * PX_M;
+            offY = (s.y0 - BORDE_M - y0) * PX_M;
+        }
+        getLayer().classList.toggle("con-entorno", !!(s && s.vista));
         zoom = fit && size.w ? Math.min(1, (canvas.clientWidth - 4) / size.w, (canvas.clientHeight - 4) / size.h) : 1;
         const layer = getLayer();
         layer.style.transform = `scale(${zoom})`;
-        layer.style.left = (currentSalon() ? Math.max(0, Math.floor((canvas.clientWidth - size.w * zoom) / 2)) : 0) + "px";
+        layer.style.left = (currentSalon() ? Math.max(0, Math.floor((canvas.clientWidth - size.w * zoom) / 2)) : 0) + Math.round(offX * zoom) + "px";
+        layer.style.top = Math.round(offY * zoom) + "px";
         const btn = document.getElementById("btnZoom");
         if (btn) btn.textContent = zoom < 1 ? "🔍 Tamaño normal" : "🔍 Ver todo";
     }
@@ -272,6 +301,8 @@
         const copy = win.document.importNode(getLayer(), true);
         copy.style.transform = `scale(${scale})`;
         copy.style.left = "0";
+        copy.style.top = "0";
+        copy.classList.remove("con-entorno");
         win.document.querySelector(".hoja").appendChild(copy);
         setTimeout(() => { win.focus(); win.print(); }, 700);
     }
@@ -368,7 +399,7 @@
         if (t.type === "salon") {
             if (!SALONES[t.salon]) return;
             el.className = "salon-fondo";
-            el.innerHTML = salonSvg(SALONES[t.salon]);
+            el.innerHTML = surroundSvg(SALONES[t.salon]) + salonSvg(SALONES[t.salon]);
             canvas.prepend(el);
             return;
         }
@@ -404,6 +435,7 @@
         }
 
         if (t.customHeight >= 76 && t.customWidth >= 90) el.classList.add("is-large");
+        if (t.customHeight > t.customWidth * 1.15) el.classList.add("is-tall");
         if (t.customWidth >= 140) el.classList.add("is-wide");
         if (!p) el.classList.add("is-empty");
         if (isOver) el.classList.add("is-over");
@@ -438,6 +470,7 @@
         if (t.real && t.type === "square") {
             el.classList.add("is-real");
             if (t.giro) el.classList.add("is-giro");
+            if (t.arriba) el.classList.add("is-tag-arriba");
             const shape = document.createElement("div");
             shape.className = "mt-shape";
             el.prepend(shape);
@@ -599,7 +632,7 @@
             .map((z, i) => ({
                 id: `zona_${i + 1}_${Date.now()}`, type: "zona", label: String(z.texto || "").slice(0, 40),
                 x: z.puesto[0], y: z.puesto[1], customWidth: z.puesto[2], customHeight: z.puesto[3], seats: 0,
-                ...(z.tono === "salida" ? { tono: "salida" } : {})
+                ...(z.tono === "salida" ? { tono: "salida" } : {}),
             }));
         const keepSalon = plan.salon || currentSalon()?.salon;
         mapTables = [...zones, ...tables];
@@ -654,6 +687,7 @@
                 if (split) t.pax = pax;
                 if (en.real) t.real = true;
                 if (en.giro) t.giro = true;
+                if (en.arriba) t.arriba = true;
                 tables.push(t);
             });
         });
@@ -738,10 +772,7 @@
     }
 
     // Baja cada fila que pise una columna, y con ella las siguientes
-    function avoidColumns(tables, salon) {
-        const cols = salon.columnas.map(([x, y, r]) => ({
-            x: (x - salon.x0 + BORDE_M) * PX_M, y: (y - salon.y0 + BORDE_M) * PX_M, r: r * PX_M + 4
-        }));
+    function avoidColumns(tables, cols) {
         [tables.filter(t => t.type === "round"), tables.filter(t => t.type !== "round")].forEach(zone => {
             let shift = 0;
             [...new Set(zone.map(t => t.y))].sort((a, b) => a - b).forEach(rowY => {
@@ -778,10 +809,23 @@
             // Dentro del salón: deja libre el paso de las puertas laterales y esquiva las columnas
             const side = 1.2 * PX_M;
             tables = buildAutoLayout(paxList, { clientWidth: salon.ancho * PX_M - side, clientHeight: salon.alto * PX_M,
-                cell: { round: 124, large: 232, medium: 160, small: 80, row: 96 } }); // hueco de cada mesa con sus sillas
+                cell: { round: 124, large: 232, medium: 160, small: 80, row: salon.mesasAbajo ? 84 : 96 } }); // hueco de cada mesa con sus sillas
             const free = decor.filter(z => z.type === "zona" && /escenario/i.test(z.label)).reduce((m, z) => Math.max(m, z.y + z.customHeight), BORDE_M * PX_M);
             tables.forEach(t => { t.x = Math.round(t.x + BORDE_M * PX_M + side); t.y = Math.round(t.y + free); });
-            avoidColumns(tables, salon);
+            let cols = salon.columnas.map(([x, y, r]) => ({
+                x: (x - salon.x0 + BORDE_M) * PX_M, y: (y - salon.y0 + BORDE_M) * PX_M, r: r * PX_M + 4
+            }));
+            if (salon.mesasAbajo) {
+                // Escenario arriba: mesas largas junto a la fachada, buses del lado de la cocina.
+                // Se esquivan las columnas con la sala girada y después se da la vuelta a todo.
+                const sumY = (salon.alto + BORDE_M - 1.8) * PX_M + Math.min(...tables.map(t => t.y));
+                const sumX = (salon.ancho + BORDE_M * 2 + 0.6) * PX_M;
+                cols = cols.map(c => ({ x: sumX - c.x, y: sumY - c.y, r: c.r }));
+                avoidColumns(tables, cols);
+                tables.forEach(t => { t.x = Math.round(sumX - t.x - t.customWidth); t.y = Math.round(sumY - t.y - t.customHeight); });
+            } else {
+                avoidColumns(tables, cols);
+            }
             // Cada mesa, a su tamaño real y centrada en su hueco (la cuadrada, arriba: el nombre va debajo)
             tables.forEach(t => {
                 const size = realSize(t.type, t.type === "round" ? 10 : t.seats);

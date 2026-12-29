@@ -145,3 +145,9 @@
 .map-table.square.is-large .mt-name, .map-table.rect.is-large .mt-name { font-size: 10.5px; -webkit-line-clamp: 3; }
 .map-table.rect.is-large.is-wide .mt-name { font-size: 13px; }
 .map-table.is-large .mt-pax { font-size: 12px; }
+.map-table.rect.is-tall { padding: 3px 2px; }
+.map-table.rect.is-tall .mt-name { font-size: 9.8px; -webkit-line-clamp: 5; }
+.map-table.is-tag-arriba .mt-tag { top: auto; bottom: calc(100% + 9px); }
+.salon-entorno { position: absolute; display: none; }
+.con-entorno .salon-entorno { display: block; }
+.salon-fondo svg { overflow: visible; font-family: inherit; }

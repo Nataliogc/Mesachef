@@ -706,6 +706,62 @@
         return content;
     }
 
+    // Cartel para la entrada del salón: solo nombre y mesa, por orden alfabético.
+    // Lo leen los clientes: nada de observaciones, teléfonos, pagos ni número de personas.
+    function generateEntrancePoster(participants) {
+        const esc = v => String(v || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const rows = participants
+            .filter(p => p.mesa && !p.estado?.startsWith('anulado'))
+            // "ANA RUIZ/LUIS GIL" sale dos veces, para que cada uno se encuentre
+            .flatMap(p => String(p.titular || '').split('/').map(n => n.trim()).filter(Boolean).map(name => ({ name, mesa: String(p.mesa) })))
+            .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }));
+
+        const PER_PAGE = 60;
+        const evt = state.currentEvent;
+        let html = `<style>
+            .cartel { box-sizing: border-box; height: 274mm; padding: 6mm 6mm 0; text-align: center; color: #1f2937; }
+            .cartel + .cartel { page-break-before: always; }
+            .cartel img { height: 58px; }
+            .cartel h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 34px; font-weight: 400; margin: 12px 0 4px; }
+            .cartel .lema { font-size: 16px; color: #6b7280; margin: 0 0 12px; }
+            .cartel .linea { width: 90px; height: 2px; background: #b08d3c; margin: 0 auto 16px; }
+            .cartel .lista { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; column-gap: 12mm; text-align: left; }
+            .cartel .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #e5e7eb; }
+            .cartel .nombre { font-weight: 600; text-transform: uppercase; line-height: 1.1; }
+            .cartel .mesa { flex: none; font-weight: 800; color: #8a6a1f; white-space: nowrap; }
+            .cartel .mesa small { font-size: .62em; font-weight: 600; color: #6b7280; text-transform: uppercase; margin-right: 5px; }
+        </style>`;
+        for (let i = 0; i < rows.length; i += PER_PAGE) {
+            const page = rows.slice(i, i + PER_PAGE);
+            const perCol = Math.ceil(page.length / 2);
+            const height = Math.min(46, Math.floor(810 / perCol));
+            const font = Math.min(16, Math.round(height * 0.37));
+            html += `<div class="cartel">
+                <img src="${state.hotelInfo.logo}">
+                <h1>${esc(evt.nombre)}</h1>
+                <p class="lema">Busque su nombre y encontrará su mesa</p>
+                <div class="linea"></div>
+                <div class="lista" style="grid-template-rows: repeat(${perCol}, ${height}px); font-size:${font}px;">
+                    ${page.map(r => `<div class="fila"><span class="nombre">${esc(r.name)}</span><span class="mesa" style="font-size:${Math.round(font * 1.45)}px;"><small>${/ a |,/.test(r.mesa) ? 'Mesas' : 'Mesa'}</small>${esc(r.mesa)}</span></div>`).join('')}
+                </div>
+            </div>`;
+        }
+        return html;
+    }
+
+    async function printEntrancePoster() {
+        // Lee las mesas otra vez: el plano puede haberse guardado desde otro ordenador
+        try { await loadParticipants(state.currentEventId); } catch (e) { console.warn('Cartel: no se han podido actualizar las mesas', e); }
+        const active = state.participants.filter(p => !p.estado?.startsWith('anulado'));
+        const missing = active.filter(p => !p.mesa).map(p => p.titular);
+        if (missing.length === active.length) {
+            alert('Ningún cliente tiene mesa todavía. Abre el plano, coloca las mesas y pulsa Guardar.');
+            return;
+        }
+        if (missing.length && !confirm(`Estos clientes no tienen mesa y no saldrán en el cartel:\n\n- ${missing.join('\n- ')}\n\n¿Imprimir igualmente?`)) return;
+        printGeneric(`Cartel de entrada - ${state.currentEvent.nombre}`, generateEntrancePoster(active));
+    }
+
     function generateFinancialPdf() {
         const stats = calculateStats(state.participants, 0);
         let sumCost = 0;
@@ -1102,6 +1158,8 @@
                     printGeneric(`Participantes - ${state.currentEvent.nombre}`, generateParticipantsPdf());
                 } else if (type === 'tables') {
                     printGeneric(`Mesas - ${state.currentEvent.nombre}`, generateTablesPdf());
+                } else if (type === 'entrance') {
+                    printEntrancePoster();
                 } else if (type === 'financial') {
                     printGeneric(`Financiero - ${state.currentEvent.nombre}`, generateFinancialPdf());
                 } else if (type === 'complete') {
