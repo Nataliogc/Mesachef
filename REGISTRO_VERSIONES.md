@@ -13,13 +13,31 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.14.2`
+- **Versión:** `v10.16.0`
 - **Última Actualización:** 30/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.16.0] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas, manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Protección del plano de mesas: Auto y Cargar plano piden escribir BORRAR; aviso al guardar si algún cliente se queda sin mesa o si otra persona ha cambiado el plano; botón Deshacer (Ctrl+Z) y botón Recuperar con las 10 últimas distribuciones guardadas. Fecha del evento en español: «Jueves, 31 de Diciembre de 2026»
+
+### [v10.15.0] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas, listados, manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Avisos importantes por mesa: un ⚠ rojo sale solo si las observaciones hablan de alergias, dietas o movilidad, y se puede escribir otro aviso en la ficha de la mesa. Van en rojo en los listados internos y en una segunda hoja del Plano del Salón; nunca en lo que ven los clientes
+
+### [v10.14.3] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: en pantalla y en el Plano del Salón impreso, las mesas con niños muestran cuántos adultos y cuántos niños hay
 
 ### [v10.14.2] - 30/12/2026
 - **Módulos:** grandes eventos (listados, plano de mesas, manual)

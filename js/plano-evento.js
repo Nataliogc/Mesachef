@@ -14,6 +14,9 @@
 
     // Mesa seleccionada (se ve su ficha a la izquierda) y arrastre en curso
     let selectedId = null;
+    let serverPlan = null;  // clave del plano que había en la base de datos al abrirlo o guardarlo
+    let lastState = null;   // último estado visto en pantalla y los anteriores, para Deshacer
+    let undoStack = [];
     let savedPlan = null;   // plano tal como está guardado, para avisar si se cierra sin guardar
     let moveGroup = false;  // mover juntas todas las mesas del grupo
     let drag = null;        // { mode: "move" | "rotate", ... }
@@ -70,12 +73,13 @@
             }
             currentEvent = { id: doc.id, ...doc.data() };
 
-            const dateStr = currentEvent.fecha || "";
+            const dateStr = window.GESeating.longDate(currentEvent.fecha);
             document.getElementById("evtTitle").textContent = currentEvent.nombre || "Sin nombre";
             document.getElementById("evtSubtitle").textContent = dateStr;
 
             // Load Existing Map
-            mapTables = currentEvent.layout || [];
+            mapTables = JSON.parse(JSON.stringify(currentEvent.layout || []));
+            serverPlan = window.GESeating.layoutKey(currentEvent.layout || []);
             mapTables.forEach(t => { if (t.assignment === undefined) delete t.assignment; });
 
             setSalon(mapTables.find(t => t.type === "salon")?.salon);
@@ -99,7 +103,9 @@
 
             // Initial Render
             refreshAll();
-            savedPlan = JSON.stringify(mapTables);
+            savedPlan = lastState = JSON.stringify(mapTables);
+            undoStack = [];
+            showUndo();
             applyZoom(false);
 
         } catch (e) {
@@ -157,6 +163,8 @@
         document.getElementById("btnPrintPlan")?.addEventListener("click", () => printPlan());
         document.getElementById("btnLoadPlan")?.addEventListener("click", () => fileInput?.click());
         fileInput?.addEventListener("change", loadPlanFile);
+        document.getElementById("btnUndo")?.addEventListener("click", undo);
+        document.getElementById("btnCopies")?.addEventListener("click", showCopies);
         document.getElementById("btnSaveMap")?.addEventListener("click", saveMap);
 
         document.getElementById("searchUnassigned")?.addEventListener("input", (e) => {
@@ -229,6 +237,10 @@
     const angleOf = t => Number.isFinite(t.angulo) ? t.angulo : (t.giro ? 45 : 0);
     // En las observaciones se pide una trona y no hay ninguna puesta (en un grupo, avisa solo su primera mesa)
     const needsTrona = t => /\btronas?\b/i.test(participantOf(t)?.observaciones || "") && siblings(t)[0] === t && !siblings(t).some(m => m.tronas);
+    // Aviso para sala y cocina: el escrito en la mesa y las alergias que consten en las observaciones
+    const hasAllergy = t => window.GESeating.isImportant(participantOf(t)?.observaciones);
+    const needsAttention = t => !!t.aviso || hasAllergy(t);
+    const attentionText = t => [t.aviso, hasAllergy(t) && hideCards(participantOf(t).observaciones)].filter(Boolean).join(" · ");
     const totalTronas = () => mapTables.reduce((n, t) => n + (t.tronas || 0), 0);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -345,7 +357,7 @@
         const title = document.getElementById("evtTitle").textContent;
         const s = currentSalon();
         const layer = getLayer().cloneNode(true);   // antes de escribir: puede ser esta misma ventana
-        const subtitle = [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`, totalTronas() && `Tronas: ${totalTronas()}`].filter(Boolean).join(" · ");
+        const subtitle = [window.GESeating.longDate(currentEvent?.fecha), s && `Salón ${SALONES[s.salon].nombre}`, totalTronas() && `Tronas: ${totalTronas()}`].filter(Boolean).join(" · ");
         win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title></title>
             <style>${css}</style>
             <style>
@@ -368,14 +380,36 @@
         copy.querySelectorAll(".selected").forEach(x => x.classList.remove("selected"));
         if (forClients) {
             copy.classList.add("para-clientes");
-            copy.querySelectorAll(".mt-name, .mt-tag, .mt-pax, .mt-tronas").forEach(x => x.remove());
+            copy.querySelectorAll(".mt-name, .mt-tag, .mt-pax, .mt-ninos, .mt-tronas, .mt-aviso").forEach(x => x.remove());
             copy.querySelectorAll("[title]").forEach(x => x.removeAttribute("title"));
             win.document.body.style.textAlign = "center";
             win.document.querySelector("h1").style.cssText = "font-size:28px; font-weight:700;";
             win.document.querySelector("p").style.cssText = "font-size:17px; margin:4px 0 10px;";
         }
         win.document.querySelector(".hoja").appendChild(copy);
+        if (!forClients) win.document.body.insertAdjacentHTML("beforeend", alertsPage(title));
         setTimeout(() => { win.focus(); win.print(); }, 700);
+    }
+
+    // Segunda hoja del plano del personal: qué hay que tener en cuenta en cada mesa
+    function alertsPage(title) {
+        const seen = new Set();
+        const rows = mapTables.filter(t => !isDecor(t)).filter(t => {
+            const key = t.assignment || t.id;
+            return !seen.has(key) && seen.add(key);
+        }).map(t => {
+            const own = siblings(t), p = participantOf(t);
+            const notes = own.filter(m => m.aviso).map(m => own.length > 1 ? `Mesa ${m.label}: ${m.aviso}` : m.aviso);
+            if (hasAllergy(t)) notes.push(hideCards(p.observaciones));
+            return { mesa: window.GESeating.formatMesas(own.map(m => m.label)), name: p?.titular || "", notes, tronas: own.reduce((n, m) => n + (m.tronas || 0), 0) };
+        }).filter(r => r.notes.length || r.tronas).sort((a, b) => window.GESeating.byNumber(a.mesa, b.mesa));
+        if (!rows.length) return "";
+        const cell = "border-bottom:1px solid #cbd5e1; padding:6px 8px; text-align:left; vertical-align:top;";
+        return `<div style="page-break-before:always;"><h1>${esc(title)} · Avisos y tronas</h1><p>Solo para el personal</p>
+            <table style="width:100%; border-collapse:collapse; font-size:13px;">
+            <tr>${["Mesa", "Cliente", "Tronas", "Aviso"].map(h => `<th style="${cell}">${h}</th>`).join("")}</tr>
+            ${rows.map(r => `<tr><td style="${cell} font-weight:800; white-space:nowrap;">${esc(r.mesa)}</td><td style="${cell}">${esc(r.name)}</td><td style="${cell}">${r.tronas || ""}</td><td style="${cell} color:#b91c1c; font-weight:600;">${r.notes.map(esc).join("<br>")}</td></tr>`).join("")}
+            </table></div>`;
     }
 
     function refreshAll() {
@@ -443,15 +477,84 @@
         });
     }
 
+    // --- Deshacer, avisos y copias: que no se pierda una distribución por error ---
+    // Apunta el estado anterior cada vez que algo ha cambiado en el plano
+    function trackChange() {
+        if (lastState === null) return;
+        const now = JSON.stringify(mapTables);
+        if (now === lastState) return;
+        undoStack.push(lastState);
+        if (undoStack.length > 100) undoStack.shift();
+        lastState = now;
+        showUndo();
+    }
+
+    function showUndo() {
+        const btn = document.getElementById("btnUndo");
+        if (btn) btn.disabled = !undoStack.length;
+    }
+
+    function undo() {
+        document.activeElement?.blur();
+        if (!undoStack.length) return;
+        lastState = undoStack.pop();
+        mapTables = JSON.parse(lastState);
+        refreshAll();
+        showUndo();
+    }
+
+    // Para lo que cambia toda la distribución no basta con Aceptar: hay que escribir la palabra
+    function confirmWord(message, word) {
+        const answer = prompt(`${message}\n\nPara continuar, escribe ${word}:`);
+        if (String(answer || "").trim().toUpperCase() === word) return true;
+        if (answer !== null) alert("No se ha cambiado nada: la palabra no coincide.");
+        return false;
+    }
+
+    function confirmReplace() {
+        const n = mapTables.filter(t => t.assignment).length;
+        return !n || confirmWord(`⚠️ VAS A BORRAR LA DISTRIBUCIÓN ACTUAL\n\nHay ${n} mesas con clientes. Se cambiarán todos los sitios y los números de mesa.`, "BORRAR");
+    }
+
+    function showCopies() {
+        document.getElementById("copiesDialog")?.remove();
+        const copies = currentEvent?.layoutCopias || [];
+        const box = document.createElement("dialog");
+        box.id = "copiesDialog";
+        box.className = "copies-dialog";
+        const date = iso => new Date(iso).toLocaleString("es-ES", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        box.innerHTML = `<h3>Recuperar una distribución</h3>
+            <p>${copies.length ? "Cada vez que se guarda el plano, el anterior queda aquí (los 10 últimos)." : "Todavía no hay copias. La primera se crea la próxima vez que guardes el plano con cambios."}</p>
+            ${copies.map((c, i) => `<div class="copy-row"><span>Sustituida el <strong>${esc(date(c.fecha))}</strong><br>${c.layout.filter(t => t.assignment).length} mesas con clientes · ${c.layout.reduce((n, t) => n + (t.tronas || 0), 0)} tronas</span><button data-copy="${i}">Recuperar</button></div>`).join("")}
+            <div style="text-align:right; margin-top:14px;"><button data-close>Cerrar</button></div>`;
+        document.body.appendChild(box);
+        box.querySelector("[data-close]").addEventListener("click", () => box.close());
+        box.addEventListener("close", () => box.remove());
+        box.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
+            mapTables = JSON.parse(JSON.stringify(copies[b.dataset.copy].layout));
+            // Quien se haya anulado desde entonces deja su mesa libre
+            mapTables.forEach(t => { if (t.assignment && !participantOf(t)) { t.assignment = null; delete t.pax; delete t.aviso; } });
+            selectedId = null;
+            fitToRealSizes();
+            box.close();
+            refreshAll();
+            applyZoom(false);
+            alert("Distribución recuperada en pantalla. Compruébala y pulsa Guardar para dejarla fija.\n\nSi no es la que buscabas, pulsa Deshacer.");
+        }));
+        box.showModal();
+    }
+
     // --- Map Logic ---
     function renderMap() {
+        trackChange();
         getLayer().innerHTML = "";
         mapTables.forEach(t => renderTableElement(t));
         placeHandle();
         const info = document.getElementById("planTronas");
         if (info) {
             const missing = mapTables.filter(needsTrona).map(t => t.label);
-            info.textContent = [totalTronas() && `👶 Tronas: ${totalTronas()}`, missing.length && `⚠️ Piden trona y no la tienen: ${missing.join(", ")}`].filter(Boolean).join(" · ");
+            const alerts = mapTables.filter(t => !isDecor(t) && needsAttention(t)).map(t => t.label);
+            info.textContent = [alerts.length && `⚠️ Avisos en mesas: ${window.GESeating.formatMesas(alerts)}`, totalTronas() && `👶 Tronas: ${totalTronas()}`, missing.length && `👶 Piden trona y no la tienen: ${missing.join(", ")}`].filter(Boolean).join(" · ");
         }
     }
 
@@ -523,32 +626,38 @@
 
         // Mesas a escala con lados: número y personas dentro, nombre debajo (y siempre derecho, aunque se gire)
         const outside = t.real && t.type !== "round";
-        const tronas = t.tronas ? `<div class="mt-tronas" title="Tronas">👶${t.tronas}</div>` : "";
+        const alertMark = needsAttention(t) ? `<span class="mt-aviso">⚠</span>` : "";
+        const tronas = (outside ? alertMark : "") + (!t.tronas ? "" : `<div class="mt-tronas" title="Tronas">👶${t.tronas}</div>`);
         if (p) {
             const ninos = parseInt(p.ninos) || 0;
             const paxText = isOver
                 ? `${tablePax} en ${t.seats} plazas`
                 : `${tablePax} pax${ninos && !isSplit ? ` · ${ninos} niñ.` : ""}`;
             el.innerHTML = `
-                <div class="mt-num">${esc(t.label)}</div>
+                <div class="mt-num">${esc(t.label)}${alertMark}</div>
                 <div class="mt-name">${esc(p.titular)}</div>
                 <div class="mt-pax">${paxText}</div>${tronas}
             `;
             if (outside) {
+                // Con niños, cuántos adultos y cuántos niños (en un grupo repartido no se sabe en qué mesa van)
+                const adultos = parseInt(p.adultos) || 0;
+                const kids = !ninos || isSplit ? "" : `<div class="mt-ninos">${t.type === "square" ? `${adultos} ad · ${ninos} ni`
+                    : `${adultos} ${adultos === 1 ? "adulto" : "adultos"}<br>${ninos} ${ninos === 1 ? "niño" : "niños"}`}</div>`;
                 el.innerHTML = `
                     <div class="mt-num">${esc(t.label)}</div>
-                    <div class="mt-pax">${isOver ? `${tablePax}/${t.seats}` : `${tablePax} pax`}</div>${tronas}
+                    <div class="mt-pax">${isOver ? `${tablePax}/${t.seats}` : `${tablePax} pax`}</div>${kids}${tronas}
                     <div class="mt-tag">${esc(p.titular)}</div>
                 `;
             }
             el.title = `Mesa ${t.label} · ${p.titular} (${p.adultos || 0} adultos, ${ninos} niños)`;
         } else {
             el.innerHTML = `
-                <div class="mt-num">${esc(t.label)}</div>
+                <div class="mt-num">${esc(t.label)}${outside ? "" : alertMark}</div>
                 <div class="mt-pax">${t.seats} pax</div>${tronas}
             `;
         }
 
+        if (alertMark) el.title = `${el.title || `Mesa ${t.label}`}\n⚠ ${attentionText(t)}`;
         if (outside) {
             el.classList.add("is-real");
             const shape = document.createElement("div");
@@ -592,7 +701,10 @@
         if (existing) existing.assignment = null;
 
         const table = mapTables.find(t => t.id === tableId);
+        const seated = table && table.assignment !== pId && participantOf(table);
+        if (seated && !confirm(`La mesa ${table.label} ya es de ${seated.titular}. Si continúas, se queda sin esta mesa.\n\n¿Cambiarla de cliente?`)) { refreshAll(); return; }
         if (table) {
+            if (seated) delete table.aviso;
             table.assignment = pId;
             delete table.pax;
             if (currentSalon()) applyRealSize(table);
@@ -631,8 +743,8 @@
         getLayer().appendChild(handle);
     }
 
-    // Oculta números de tarjeta escritos en las observaciones
-    const hideCards = text => String(text || "").replace(/(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/g, n => `tarjeta •••• ${n.replace(/\D/g, "").slice(-4)}`);
+    // Oculta números de tarjeta (y su caducidad o CVV) escritos en las observaciones
+    const hideCards = text => String(text || "").replace(/(?<!\d)(\d(?:[ .-]?\d){12,18})(?!\d)(?:[\s,;·-]*(?:cad(?:ucidad)?|exp|cvv|cvc)\.?\s*:?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?)*/gi, (all, n) => `tarjeta •••• ${n.replace(/\D/g, "").slice(-4)}`);
 
     function renderDetail() {
         const box = document.getElementById("tableDetail");
@@ -659,7 +771,7 @@
             ${p.referencia || p.paygoldRef ? `<div>Ref: ${esc(p.referencia || p.paygoldRef)}</div>` : ""}
             ${phone ? `<div>Tel.: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
             ${p.email ? `<div style="overflow-wrap:anywhere;">${esc(p.email)}</div>` : ""}
-            ${p.observaciones ? `<div class="td-note">${esc(hideCards(p.observaciones))}</div>` : ""}
+            ${p.observaciones ? `<div class="td-note ${hasAllergy(t) ? "is-alert" : ""}">${hasAllergy(t) ? "⚠️ " : ""}${esc(hideCards(p.observaciones))}</div>` : ""}
             ${group.length > 1 ? `
                 <div class="td-chips">${group.map(m => `<button data-go="${esc(m.id)}" class="${m.id === t.id ? "is-on" : ""}">${esc(m.label)}</button>`).join("")}</div>
                 <label style="display:block; margin-top:8px;"><input type="checkbox" id="tdGroup" ${moveGroup ? "checked" : ""}> Mover juntas las mesas del grupo</label>` : ""}`
@@ -670,6 +782,8 @@
             <div class="td-head"><label for="tdLabel">Mesa</label><input id="tdLabel" value="${esc(t.label)}" maxlength="8" title="Número de mesa">
                 <button class="td-close" data-do="close" title="Cerrar la ficha">✕</button></div>
             <div class="td-box">${who}</div>
+            <div class="td-box"><label for="tdAviso">⚠️ Aviso importante para la mesa</label>
+                <textarea id="tdAviso" rows="2" maxlength="200" placeholder="Ej.: 1 alérgico al marisco">${esc(t.aviso || "")}</textarea></div>
             <div class="td-box" style="padding-top:2px;">
                 <div class="td-row"><span>👶 Tronas</span><span><button data-do="less" title="Quitar una trona">−</button><input id="tdTronas" type="number" min="0" max="20" value="${t.tronas || 0}"><button data-do="more" title="Poner una trona">+</button></span></div>
                 <div class="td-row"><span title="Cuántas personas caben como máximo">Plazas (máximo)</span><span><input id="tdSeats" type="number" min="1" value="${t.seats}"></span></div>
@@ -696,6 +810,7 @@
         on("tdLabel", input => { renameTable(t, input.value.trim()); input.value = t.label; renderMap();
             box.querySelectorAll("[data-go]").forEach(b => { b.textContent = mapTables.find(m => m.id === b.dataset.go)?.label ?? ""; });
         });
+        on("tdAviso", input => { const v = input.value.trim(); if (v) t.aviso = v; else delete t.aviso; renderMap(); });
         number("tdTronas", 0, n => setTronas(t, n));
         number("tdSeats", 1, n => { t.seats = n; if (currentSalon()) applyRealSize(t); });
         number("tdPax", 1, n => { setPax(t, n); if (currentSalon()) applyRealSize(t); });
@@ -738,7 +853,7 @@
     function detailAction(action, t) {
         if (action === "close") selectTable(null);
         if (action === "more" || action === "less") { setTronas(t, (t.tronas || 0) + (action === "more" ? 1 : -1)); renderMap(); renderDetail(); }
-        if (action === "free" && confirm(`¿Dejar libre la mesa ${t.label}?`)) { t.assignment = null; delete t.pax; refreshAll(); }
+        if (action === "free" && confirm(`¿Dejar libre la mesa ${t.label}?`)) { t.assignment = null; delete t.pax; delete t.aviso; refreshAll(); }
         if (action === "delete") deleteTable(t);
     }
 
@@ -843,14 +958,17 @@
         const { mode, t } = drag;
         drag = null;
         if (mode === "move" && !isDecor(t)) selectTable(t.id);
+        trackChange();
     }
 
     function mapKeyDown(e) {
+        const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName);
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
         const t = selected();
-        if (!t || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+        if (!t || document.getElementById("copiesDialog") || e.ctrlKey || e.metaKey || e.altKey || typing) return;
         const step = e.shiftKey ? 1 : 5;
         const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-        if (move) moveTables(movingWith(t).map(m => ({ t: m, x: m.x, y: m.y })), ...move);
+        if (move) moveTables(movingWith(t).map(m => ({ t: m, x: m.x, y: m.y })), ...move), trackChange();
         else if (e.key === "Escape") selectTable(null);
         else if (e.key === "Delete") deleteTable(t);
         else if (e.key.toLowerCase() === "r" && t.type !== "round") { setAngle(t, angleOf(t) + 15); renderMap(); renderDetail(); }
@@ -876,7 +994,25 @@
         }
         try {
             const cleanLayout = JSON.parse(JSON.stringify(mapTables));
-            await eventosRef.doc(currentEventId).update({ layout: cleanLayout });
+            const { layoutKey, addCopy } = window.GESeating;
+
+            // Mira lo que hay guardado ahora: puede haberlo cambiado otra persona, y es la copia que se conserva
+            const doc = await eventosRef.doc(currentEventId).get({ source: "server" });
+            if (!doc.exists) throw new Error("El evento ya no existe.");
+            const stored = doc.data().layout || [];
+            if (layoutKey(stored) !== serverPlan && layoutKey(stored) !== layoutKey(cleanLayout)
+                && !confirm("⚠️ Otra persona ha guardado cambios en este plano mientras lo tenías abierto.\n\nSi continúas, se queda el tuyo; el suyo pasa a Recuperar.\nSi cancelas, no se guarda nada: recarga la página para ver el suyo.\n\n¿Guardar el tuyo?")) return;
+
+            const seatedIn = layout => new Set(layout.map(t => t.assignment).filter(Boolean));
+            const before = seatedIn(stored), after = seatedIn(cleanLayout);
+            const lost = currentParticipants.filter(p => before.has(p.id) && !after.has(p.id)).map(p => p.titular);
+            const lostText = `⚠️ ${lost.length === 1 ? "Este cliente tenía mesa y se queda" : `Estos ${lost.length} clientes tenían mesa y se quedan`} sin ella:\n\n- ${lost.slice(0, 12).join("\n- ")}${lost.length > 12 ? "\n- ..." : ""}`;
+            if (lost.length >= 5 ? !confirmWord(lostText, "GUARDAR") : lost.length && !confirm(`${lostText}\n\n¿Guardar igualmente?`)) return;
+
+            const copies = addCopy(doc.data().layoutCopias, stored, cleanLayout, new Date().toISOString());
+            await eventosRef.doc(currentEventId).update({ layout: cleanLayout, layoutCopias: copies });
+            currentEvent.layoutCopias = copies;
+            serverPlan = layoutKey(cleanLayout);
 
             // Sync mesa assignments to participants
             const batch = db.batch();
@@ -916,7 +1052,7 @@
             alert("Ese archivo no es un plano de MesaChef.");
             return;
         }
-        if (mapTables.length && !confirm("Esto sustituye las mesas que hay ahora en pantalla. ¿Continuar?")) return;
+        if (!confirmReplace()) return;
 
         // Con "unidad": "m", los puestos van en metros desde la esquina superior izquierda del salón
         if (plan.unidad === "m") {
@@ -1170,7 +1306,7 @@
 
     // --- SMART AI WITH SPLITTING ---
     function autoGenerateLayout() {
-        if (!confirm("⚠️ Esto borrará el plano actual y generará uno nuevo. ¿Continuar?")) return;
+        if (!confirmReplace()) return;
 
         const paxList = currentParticipants.filter(p => ((p.adultos || 0) + (p.ninos || 0)) > 0);
         // Sort: Large groups first to prioritize their placement (since they take space)

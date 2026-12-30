@@ -546,11 +546,19 @@
             <div class="print-header">
                 <div>
                     <h1 class="print-title">${title}</h1>
-                    <div class="print-subtitle">${evt.nombre} · ${formatDate(evt.fecha)}</div>
+                    <div class="print-subtitle">${evt.nombre} · ${window.GESeating.longDate(evt.fecha)}</div>
                 </div>
                 <img src="${state.hotelInfo.logo}" style="height: 50px;">
             </div>
          `;
+    }
+
+    // Observaciones de un listado interno: las alergias y los avisos del plano, en rojo
+    function printNotes(p) {
+        const notes = safeNotes(p.observaciones);
+        const red = text => `<strong style="color:#b91c1c;">⚠️ ${text}</strong>`;
+        const aviso = String(p.aviso || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        return [aviso && red(aviso), notes && (window.GESeating.isImportant(notes) ? red(notes) : notes)].filter(Boolean).join('<br>');
     }
 
     function generateParticipantsPdf() {
@@ -604,7 +612,7 @@
                 <td class="text-center font-bold" style="font-size:12.5px; color:#0f172a;">${totalPax}</td>
                 <td class="text-center font-bold" style="font-size:12.5px; color:#92400e;">${p.tronas || ''}</td>
                 <td class="text-center" style="font-size:14px;">${statusIcon}</td>
-                <td style="font-size:11px; color:#475569;">${safeNotes(p.observaciones) || '-'}</td>
+                <td style="font-size:11px; color:#475569;">${printNotes(p) || '-'}</td>
             </tr>`;
         }).join('');
 
@@ -688,7 +696,7 @@
                                 <tr>
                                     <td style="padding:4px 0; border:none;">
                                         <strong>${p.titular}</strong>
-                                        ${p.observaciones ? `<br><span style="font-size:10px; color:#b45309; font-style:italic;">⚠️ ${safeNotes(p.observaciones)}</span>` : ''}
+                                        ${printNotes(p) ? `<br><span style="font-size:10px; color:#475569;">${printNotes(p)}</span>` : ''}
                                     </td>
                                     <td style="padding:4px 0; border:none; text-align:right; font-weight:bold; white-space:nowrap;">
                                         ${(parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0)} Pax

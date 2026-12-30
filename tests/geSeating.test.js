@@ -21,3 +21,35 @@ test('sin plano se conserva la mesa de la ficha', () => {
     assert.strictEqual(applyLayout([{ id: 'a', mesa: '7' }], undefined)[0].mesa, '7');
     assert.strictEqual(applyLayout([{ id: 'a', mesa: '7' }], [{ label: '1', assignment: null }])[0].mesa, '7');
 });
+
+test('detecta alergias y dietas en las observaciones, y no se confunde si no hay', () => {
+    const { isImportant } = require('../js/ge-seating.js');
+    ['1 PAX INTOLERANTE LACTOSA Fra 270138', '1 ADULTO: ALERGIA MARISCO', 'niña celíaca', 'menú SIN GLUTEN', 'sin alergias salvo 1 vegano', 'Silla de ruedas']
+        .forEach(t => assert.ok(isImportant(t), t));
+    ['VENDRA A PAGAR', 'GRUPO PARALELO', 'Sin alergias', 'no tienen ninguna alergia', 'no hay intolerancias', '', undefined]
+        .forEach(t => assert.ok(!isImportant(t), String(t)));
+});
+
+test('los avisos escritos en el plano llegan al listado', () => {
+    const [a, b] = applyLayout([{ id: 'a' }, { id: 'b' }], [{ label: '4', assignment: 'a', aviso: 'Tarta' },
+        { label: '1.1', assignment: 'b' }, { label: '1.2', assignment: 'b', aviso: 'Celíaco' }]);
+    assert.deepStrictEqual([a.aviso, b.aviso], ['Tarta', 'Mesa 1.2: Celíaco']);
+});
+
+test('copias del plano: guarda el anterior, sin repetir, sin vacíos y con un máximo de 10', () => {
+    const { addCopy } = require('../js/ge-seating.js');
+    const plan = n => [{ label: String(n), assignment: 'a' }];
+    let copies = [];
+    for (let n = 0; n < 15; n++) copies = addCopy(copies, plan(n), plan(n + 1), 'f' + n);
+    assert.strictEqual(copies.length, 10);
+    assert.strictEqual(copies[0].layout[0].label, '14');
+    assert.strictEqual(addCopy(copies, plan(1), [{ assignment: 'a', label: '1' }], 'x'), copies);
+    assert.strictEqual(addCopy(copies, [], plan(1), 'x'), copies);
+    assert.strictEqual(addCopy(undefined, [{ label: '1', assignment: null }], [], 'x').length, 0);
+});
+
+test('fecha larga en español', () => {
+    const { longDate } = require('../js/ge-seating.js');
+    assert.strictEqual(longDate('2026-12-31'), 'Jueves, 31 de Diciembre de 2026');
+    assert.strictEqual(longDate(''), '');
+});
