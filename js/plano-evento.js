@@ -14,6 +14,7 @@
 
     // Mesa seleccionada (se ve su ficha a la izquierda) y arrastre en curso
     let selectedId = null;
+    let savedPlan = null;   // plano tal como está guardado, para avisar si se cierra sin guardar
     let moveGroup = false;  // mover juntas todas las mesas del grupo
     let drag = null;        // { mode: "move" | "rotate", ... }
 
@@ -98,6 +99,7 @@
 
             // Initial Render
             refreshAll();
+            savedPlan = JSON.stringify(mapTables);
             applyZoom(false);
 
         } catch (e) {
@@ -170,6 +172,9 @@
             window.addEventListener("pointerup", mapDragEnd);
             window.addEventListener("pointercancel", mapDragEnd);
             document.addEventListener("keydown", mapKeyDown);
+            window.addEventListener("beforeunload", e => {
+                if (savedPlan !== null && savedPlan !== JSON.stringify(mapTables)) { e.preventDefault(); e.returnValue = ""; }
+            });
             canvas.addEventListener("dragover", e => e.preventDefault());
         }
     }
@@ -222,6 +227,8 @@
         return p ? (t.pax || (isGroupTable(t) ? t.seats : peopleOf(p))) : 0;
     }
     const angleOf = t => Number.isFinite(t.angulo) ? t.angulo : (t.giro ? 45 : 0);
+    // En las observaciones se pide una trona y no hay ninguna puesta (en un grupo, avisa solo su primera mesa)
+    const needsTrona = t => /\btronas?\b/i.test(participantOf(t)?.observaciones || "") && siblings(t)[0] === t && !siblings(t).some(m => m.tronas);
     const totalTronas = () => mapTables.reduce((n, t) => n + (t.tronas || 0), 0);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -442,7 +449,10 @@
         mapTables.forEach(t => renderTableElement(t));
         placeHandle();
         const info = document.getElementById("planTronas");
-        if (info) info.textContent = totalTronas() ? `👶 Tronas: ${totalTronas()}` : "";
+        if (info) {
+            const missing = mapTables.filter(needsTrona).map(t => t.label);
+            info.textContent = [totalTronas() && `👶 Tronas: ${totalTronas()}`, missing.length && `⚠️ Piden trona y no la tienen: ${missing.join(", ")}`].filter(Boolean).join(" · ");
+        }
     }
 
     function addTable(type) {
@@ -662,8 +672,9 @@
             <div class="td-box">${who}</div>
             <div class="td-box" style="padding-top:2px;">
                 <div class="td-row"><span>👶 Tronas</span><span><button data-do="less" title="Quitar una trona">−</button><input id="tdTronas" type="number" min="0" max="20" value="${t.tronas || 0}"><button data-do="more" title="Poner una trona">+</button></span></div>
-                <div class="td-row"><span>Plazas</span><span><input id="tdSeats" type="number" min="1" value="${t.seats}"></span></div>
-                ${p && isGroupTable(t) ? `<div class="td-row"><span>Personas en esta mesa</span><span><input id="tdPax" type="number" min="1" value="${tablePeople(t)}"></span></div>` : ""}
+                <div class="td-row"><span title="Cuántas personas caben como máximo">Plazas (máximo)</span><span><input id="tdSeats" type="number" min="1" value="${t.seats}"></span></div>
+                <div class="td-row"><span title="Cuántas personas se sientan en esta mesa">Ocupantes</span><span>${p ? `<input id="tdPax" type="number" min="1" value="${tablePeople(t)}">` : "<strong>0</strong>"}</span></div>
+                <div id="tdPaxInfo" class="td-info">${paxInfo(t)}</div>
                 <div class="td-row"><span>Tipo</span></div>
                 <select id="tdKind" style="width:100%; margin-top:4px;">${kinds.map(([v, n]) => `<option value="${v}" ${v === kindNow ? "selected" : ""}>${n}</option>`).join("")}</select>
                 ${t.type === "round" ? "" : `
@@ -687,7 +698,7 @@
         });
         number("tdTronas", 0, n => setTronas(t, n));
         number("tdSeats", 1, n => { t.seats = n; if (currentSalon()) applyRealSize(t); });
-        number("tdPax", 1, n => { t.pax = n; if (currentSalon()) applyRealSize(t); });
+        number("tdPax", 1, n => { setPax(t, n); if (currentSalon()) applyRealSize(t); });
         number("tdAngle", -360, n => setAngle(t, n));
         on("tdKind", input => { changeKind(t, input.value); refreshAll(); });
         on("tdSeat", input => { if (input.value) assignParticipant(t.id, input.value); });
@@ -697,9 +708,29 @@
         box.querySelectorAll("[data-do]").forEach(b => b.addEventListener("click", () => detailAction(b.dataset.do, t)));
     }
 
+    // En una mesa sola, los ocupantes salen de la reserva: solo se guardan si se ponen otros a mano
+    function setPax(t, n) {
+        if (!isGroupTable(t) && n === peopleOf(participantOf(t))) delete t.pax; else t.pax = n;
+    }
+
+    // Compara los ocupantes con las plazas y con las personas de la reserva
+    function paxInfo(t) {
+        const p = participantOf(t);
+        if (!p) return "";
+        const here = tablePeople(t), booked = peopleOf(p), seated = siblings(t).reduce((n, m) => n + tablePeople(m), 0);
+        const lines = [];
+        if (here > t.seats) lines.push(`<strong>Sobran ${here - t.seats}: no caben en la mesa</strong>`);
+        else if (here < t.seats) lines.push(`Plazas libres: ${t.seats - here}`);
+        if (siblings(t).length > 1) lines.push(seated === booked ? `Grupo completo: ${seated} sentados` : `<strong>Grupo: ${seated} sentados de ${booked}</strong>`);
+        else if (here !== booked) lines.push(`<strong>En la reserva son ${booked}</strong>`);
+        return lines.join("<br>");
+    }
+
     // Tras escribir en un campo, deja a la vista el valor que ha quedado
     function renderDetailValue(input, t) {
         input.value = { tdTronas: t.tronas || 0, tdSeats: t.seats, tdPax: tablePeople(t), tdAngle: angleOf(t) }[input.id];
+        const info = document.getElementById("tdPaxInfo");
+        if (info) info.innerHTML = paxInfo(t);
         const kind = document.getElementById("tdKind");
         if (kind && t.type === "rect" && currentSalon()) kind.value = `rect${t.tableros || boardsFor(tablePeople(t) || t.seats)}`;
     }
@@ -857,6 +888,7 @@
             });
 
             await batch.commit();
+            savedPlan = JSON.stringify(cleanLayout);
 
             alert("Plano guardado correctamente.");
             try {

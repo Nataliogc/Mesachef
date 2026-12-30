@@ -555,11 +555,7 @@
 
     function generateParticipantsPdf() {
         const parts = [...state.participants].filter(p => !p.estado?.startsWith('anulado')).sort((a, b) => {
-            if (a.mesa && b.mesa) {
-                const nA = parseInt(a.mesa), nB = parseInt(b.mesa);
-                if (!isNaN(nA) && !isNaN(nB)) return nA - nB;
-                return a.mesa.localeCompare(b.mesa);
-            }
+            if (a.mesa && b.mesa) return window.GESeating.byNumber(a.mesa, b.mesa);
             if (a.mesa) return -1;
             if (b.mesa) return 1;
             return (a.secuencia || 0) - (b.secuencia || 0);
@@ -569,6 +565,7 @@
         let totalNi = 0;
         let confirmedPax = 0;
         let pendingPax = 0;
+        const totalTronas = parts.reduce((n, p) => n + (p.tronas || 0), 0);
 
         const rows = parts.map(p => {
             const ad = parseInt(p.adultos) || 0;
@@ -605,6 +602,7 @@
                 <td class="text-center font-semibold">${ad}</td>
                 <td class="text-center font-semibold">${ni}</td>
                 <td class="text-center font-bold" style="font-size:12.5px; color:#0f172a;">${totalPax}</td>
+                <td class="text-center font-bold" style="font-size:12.5px; color:#92400e;">${p.tronas || ''}</td>
                 <td class="text-center" style="font-size:14px;">${statusIcon}</td>
                 <td style="font-size:11px; color:#475569;">${safeNotes(p.observaciones) || '-'}</td>
             </tr>`;
@@ -617,6 +615,7 @@
             
             <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:7px 12px; margin-bottom:10px; font-size:11.5px;">
                 <span><strong>Total Personas:</strong> ${totalPaxGeneral} (${totalAd} Adultos / ${totalNi} Niños)</span>
+                <span><strong>Tronas:</strong> <strong style="color:#92400e; font-size:12.5px;">${totalTronas}</strong></span>
                 <span><span style="color:#16a34a; font-weight:800;">✔</span> <strong>Confirmadas:</strong> <strong style="color:#16a34a; font-size:12.5px;">${confirmedPax}</strong></span>
                 <span><span style="color:#d97706; font-weight:800;">⏳</span> <strong>Pendientes:</strong> <strong style="color:#d97706; font-size:12.5px;">${pendingPax}</strong></span>
             </div>
@@ -624,14 +623,15 @@
             <table style="width:100%; table-layout:fixed;">
                 <thead>
                     <tr>
-                        <th style="width:8%;">Mesa</th>
-                        <th style="width:34%;">Titular</th>
+                        <th style="width:9%;">Mesa</th>
+                        <th style="width:27%;">Titular</th>
                         <th style="width:13%;">Teléfono</th>
                         <th class="text-center" style="width:5%;">Ad</th>
                         <th class="text-center" style="width:5%;">Ni</th>
-                        <th class="text-center" style="width:6%;">Total</th>
+                        <th class="text-center" style="width:7%;">Total</th>
+                        <th class="text-center" style="width:8%;">Tronas</th>
                         <th class="text-center" style="width:6%;">Est.</th>
-                        <th style="width:23%;">Observaciones</th>
+                        <th style="width:20%;">Observaciones</th>
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
@@ -641,6 +641,7 @@
                         <td class="text-center">${totalAd}</td>
                         <td class="text-center">${totalNi}</td>
                         <td class="text-center">${totalPaxGeneral}</td>
+                        <td class="text-center" style="color:#92400e;">${totalTronas}</td>
                         <td class="text-center"><span style="color:#16a34a;">✔</span></td>
                         <td style="font-size:11px;"><span style="color:#16a34a;">${confirmedPax} Conf.</span> / <span style="color:#d97706;">${pendingPax} Pend.</span></td>
                     </tr>
@@ -660,9 +661,7 @@
         const keys = Object.keys(tables).sort((a, b) => {
             if (a === "Sin Asignar") return 1;
             if (b === "Sin Asignar") return -1;
-            const nA = parseInt(a), nB = parseInt(b);
-            if (!isNaN(nA) && !isNaN(nB)) return nA - nB;
-            return a.localeCompare(b);
+            return window.GESeating.byNumber(a, b);
         });
 
         let totalAssignedPax = 0;
@@ -674,13 +673,14 @@
             const totalAd = group.reduce((a, c) => a + (parseInt(c.adultos) || 0), 0);
             const totalCh = group.reduce((a, c) => a + (parseInt(c.ninos) || 0), 0);
             const tablePax = totalAd + totalCh;
+            const tronas = group.reduce((a, c) => a + (c.tronas || 0), 0);
             totalAssignedPax += tablePax;
 
             let tableContent = `
                 <div class="summary-box">
                     <div style="display:flex; justify-content:space-between; border-bottom:1px solid #e2e8f0; padding-bottom:5px; margin-bottom:10px;">
                         <span class="font-bold" style="font-size:16px; color:#0f172a;">${k === 'Sin Asignar' ? '⚠️ Sin Asignar' : 'Mesa ' + k}</span>
-                        <span style="font-size:12px; color:#64748b; font-weight:bold;">${tablePax} Pax (${totalAd} Ad / ${totalCh} Ni)</span>
+                        <span style="font-size:12px; color:#64748b; font-weight:bold;">${tablePax} Pax (${totalAd} Ad / ${totalCh} Ni)${tronas ? ` · <span style="color:#92400e;">👶 ${tronas} ${tronas === 1 ? 'trona' : 'tronas'}</span>` : ''}</span>
                     </div>
                     <table style="margin-top:0;">
                         <tbody>
@@ -749,9 +749,23 @@
         return html;
     }
 
+    // Antes de imprimir, coge del plano guardado los números de mesa y las tronas (una sola lectura)
+    async function refreshSeating() {
+        try {
+            const doc = await window.db.collection('grandes_eventos').doc(state.currentEventId).get();
+            if (!doc.exists) throw new Error('evento no encontrado');
+            state.participants = window.GESeating.applyLayout(state.participants, doc.data().layout);
+            renderParticipantsTable();
+        } catch (e) {
+            console.error('Listados: no se ha podido leer el plano', e);
+            alert('No se ha podido leer el plano. Los números de mesa y las tronas del listado pueden no estar al día.');
+        }
+    }
+
     async function printEntrancePoster() {
         // Lee las mesas otra vez: el plano puede haberse guardado desde otro ordenador
         try { await loadParticipants(state.currentEventId); } catch (e) { console.warn('Cartel: no se han podido actualizar las mesas', e); }
+        await refreshSeating();
         const active = state.participants.filter(p => !p.estado?.startsWith('anulado'));
         const missing = active.filter(p => !p.mesa).map(p => p.titular);
         if (missing.length === active.length) {
@@ -1145,13 +1159,15 @@
 
         // [FIX] Print Options Listeners
         document.querySelectorAll('.print-option').forEach(btn => {
-            btn.addEventListener('click', (e) => {
+            btn.addEventListener('click', async (e) => {
                 const type = btn.dataset.printType;
                 const eventId = state.currentEventId;
                 if (!eventId) return;
 
                 // Hide dropdown
                 $('printDropdown').classList.add('hidden');
+
+                if (['participants', 'tables', 'complete'].includes(type)) await refreshSeating();
 
                 // Logic to print
                 if (type === 'participants') {

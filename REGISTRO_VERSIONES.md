@@ -13,13 +13,25 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.14.0`
+- **Versión:** `v10.14.2`
 - **Última Actualización:** 30/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.14.2] - 30/12/2026
+- **Módulos:** grandes eventos (listados, plano de mesas, manual)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Los listados de participantes, mesas, reporte completo y cartel de entrada cogen siempre del plano guardado los números de mesa, y llevan las tronas (el cartel no). El plano avisa de quién pide trona en las observaciones y no la tiene, y de si se cierra sin guardar
+
+### [v10.14.1] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: la ficha de cualquier mesa muestra sus ocupantes, que se pueden cambiar, junto a las plazas (máximo), las plazas libres y el aviso si no coinciden con la reserva
 
 ### [v10.14.0] - 30/12/2026
 - **Módulos:** grandes eventos (plano de mesas, manual)
