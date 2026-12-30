@@ -119,15 +119,16 @@
 .map-table.zona.is-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
 .map-table.zona.is-salida { background: #15803d; border-color: #15803d; font-size: 10px; letter-spacing: .04em; }
 /* Mesa cuadrada a escala real: la forma y el nombre van aparte */
-.map-table.square.is-real { background: none; border: none; box-shadow: none; overflow: visible; padding: 0; gap: 1px; z-index: 1; }
-.map-table.is-real .mt-shape { position: absolute; inset: 0; z-index: -1; box-sizing: border-box; border: 1.5px solid #0d9488; background: #f0fdfa; border-radius: 3px; }
-.map-table.is-real.is-giro .mt-shape { transform: rotate(45deg); }
+.map-table.square.is-real, .map-table.rect.is-real { background: none; border: none; box-shadow: none; overflow: visible; padding: 0; gap: 1px; }
+/* Los nombres, siempre por encima de la mesa de al lado */
+.map-table.is-real .mt-num, .map-table.is-real .mt-pax { position: relative; z-index: 1; }
+.map-table.is-real .mt-tag, .map-table.is-real .mt-tronas { z-index: 2; }
+.map-table.is-real .mt-shape { position: absolute; inset: 0; z-index: 0; box-sizing: border-box; border: 1.5px solid #0d9488; background: #f0fdfa; border-radius: 3px; }
 .map-table.is-real.is-empty .mt-shape { border: 1.5px dashed #94a3b8; background: #fff; }
 .map-table.is-real.is-over .mt-shape { border-color: #dc2626; background: #fee2e2; }
 .map-table.is-real .mt-num { font-size: 13px; }
 .map-table.is-real .mt-pax { font-size: 9px; }
-.mt-tag { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); width: 68px; text-align: center; font-size: 9.5px; font-weight: 700; line-height: 1.05; color: #0f172a; }
-.map-table.is-giro .mt-tag { top: calc(100% + 9px); }
+.mt-tag { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); width: 84px; text-align: center; font-size: 9.5px; font-weight: 700; line-height: 1.05; color: #0f172a; }
 .salon-fondo { position: absolute; left: 0; top: 0; pointer-events: none; }
 .map-table.is-empty { border-style: dashed; border-color: #94a3b8; background: #fff; }
 .map-table.is-over { border-color: #dc2626; background: #fee2e2; }
@@ -147,7 +148,6 @@
 .map-table.is-large .mt-pax { font-size: 12px; }
 .map-table.rect.is-tall { padding: 3px 2px; }
 .map-table.rect.is-tall .mt-name { font-size: 9.8px; -webkit-line-clamp: 5; }
-.map-table.is-tag-arriba .mt-tag { top: auto; bottom: calc(100% + 9px); }
 .salon-entorno { position: absolute; display: none; }
 .con-entorno .salon-entorno { display: block; }
 .salon-fondo svg { overflow: visible; font-family: inherit; }
@@ -156,3 +156,53 @@
 .para-clientes .map-table .mt-num { font-size: 26px; }
 .para-clientes .map-table.is-real .mt-num { font-size: 19px; }
 .para-clientes .map-table.round .mt-num { font-size: 24px; }
+
+/* Rectangular a escala real (tableros de 1,97 x 0,91 m) */
+.map-table.rect.is-real .mt-shape { border-color: #3b82f6; background: #eff6ff; border-radius: 4px; }
+.map-table.rect.is-real.group-0 .mt-shape { border-color: #d97706; background: #fffbeb; }
+.map-table.rect.is-real.group-1 .mt-shape { border-color: #6366f1; background: #eef2ff; }
+.map-table.rect.is-real.is-empty .mt-shape { border: 1.5px dashed #94a3b8; background: #fff; }
+.map-table.rect.is-real.is-over .mt-shape { border-color: #dc2626; background: #fee2e2; }
+.map-table.rect.is-real .mt-num { font-size: 16px; }
+.map-table.rect.is-real .mt-pax { font-size: 10.5px; }
+
+/* Selección, giro y tronas */
+.map-table { touch-action: none; }
+.map-table.is-real.selected { box-shadow: none !important; z-index: 5; }
+.map-table.is-real.selected .mt-shape { border-color: #3b82f6 !important; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35); }
+.map-handle {
+    position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; z-index: 20;
+    background: #2563eb; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); box-sizing: border-box;
+    font-size: 12px; line-height: 15px; text-align: center; cursor: grab; touch-action: none; user-select: none;
+}
+.mt-tronas { font-size: 10px; font-weight: 800; color: #92400e; line-height: 1; white-space: nowrap; }
+.map-table.is-real .mt-tronas {
+    position: absolute; top: calc(50% - 32px); left: 50%; transform: translateX(-50%); padding: 1px 4px; border-radius: 9px; background: #fef3c7; border: 1px solid #d97706;
+}
+
+/* Ficha de la mesa */
+.table-detail {
+    width: 250px; flex: none; box-sizing: border-box; overflow-y: auto; background: #fff; border-right: 1px solid #e2e8f0;
+    border-radius: 8px 0 0 8px; padding: 12px; font-size: 12.5px; color: #334155;
+}
+.table-detail .td-head { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; color: #0f172a; }
+.table-detail input, .table-detail select {
+    box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 13px; background: #fff; color: #0f172a;
+}
+.table-detail .td-head input { width: 72px; font-size: 16px; font-weight: 800; }
+.table-detail .td-close { margin-left: auto; }
+.table-detail button {
+    border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 5px 9px; font: inherit; font-weight: 600; color: #334155; cursor: pointer;
+}
+.table-detail button:hover { background: #e2e8f0; }
+.table-detail .td-box { border-top: 1px solid #e2e8f0; margin-top: 10px; padding-top: 10px; }
+.table-detail .td-name { font-size: 14px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+.table-detail .td-note { margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: #fffbeb; border: 1px solid #fde68a; white-space: pre-wrap; overflow-wrap: anywhere; }
+.table-detail .td-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.table-detail .td-row > span:last-child { display: flex; align-items: center; gap: 4px; }
+.table-detail .td-row input { width: 58px; text-align: center; }
+.table-detail .td-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.table-detail .td-chips .is-on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.table-detail .td-danger { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.table-detail .td-help { font-size: 11px; color: #64748b; margin-top: 10px; line-height: 1.4; }
+.table-detail a { color: #1d4ed8; }

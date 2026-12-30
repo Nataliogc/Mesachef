@@ -12,10 +12,10 @@
     let mapTables = [];
     let salonConfigData = null; // Store fetched config
 
-    // Drag State
-    let dragTarget = null;
-    let dragOffset = { x: 0, y: 0 };
-    let isDraggingTable = false;
+    // Mesa seleccionada (se ve su ficha a la izquierda) y arrastre en curso
+    let selectedId = null;
+    let moveGroup = false;  // mover juntas todas las mesas del grupo
+    let drag = null;        // { mode: "move" | "rotate", ... }
 
     // Search filter
     let unassignedFilter = "";
@@ -94,6 +94,8 @@
             // Load Salon Dimensions
             await loadSalonDimensions(currentEvent.salonId);
 
+            fitToRealSizes();
+
             // Initial Render
             refreshAll();
             applyZoom(false);
@@ -162,10 +164,12 @@
 
         const canvas = document.getElementById("mapCanvas");
         if (canvas) {
-            canvas.addEventListener("mousedown", mapDragStart);
-            canvas.addEventListener("mousemove", mapDragMove);
-            canvas.addEventListener("mouseup", mapDragEnd);
-            canvas.addEventListener("mouseleave", mapDragEnd);
+            // Eventos de puntero: valen para ratón y para tableta
+            canvas.addEventListener("pointerdown", mapDragStart);
+            window.addEventListener("pointermove", mapDragMove);
+            window.addEventListener("pointerup", mapDragEnd);
+            window.addEventListener("pointercancel", mapDragEnd);
+            document.addEventListener("keydown", mapKeyDown);
             canvas.addEventListener("dragover", e => e.preventDefault());
         }
     }
@@ -176,12 +180,50 @@
     const BORDE_M = 1;   // margen alrededor del salón, donde se ven puertas y pasillos
     let zoom = 1;
 
-    // Medidas reales de las mesas en metros (del plano en papel de Fin de Año 2026)
-    const rectLength = pax => pax <= 5 ? 2.1 : pax <= 8 ? 2.7 : pax <= 11 ? 3.4 : 4.2;
-    function realSize(type, pax) {
-        const [w, h] = type === "round" ? [1.8, 1.8] : type === "square" ? [0.8, 0.8] : [rectLength(pax), 1.6];
+    // Medidas reales de las mesas en metros (confirmadas por sala el 30/12/2026).
+    // Rectangular: un tablero hasta 8 personas; dos juntos a partir de 9 (es el máximo).
+    const ROUND_D = 1.8, SQUARE_L = 1, BOARD_L = 1.97, BOARD_W = 0.91;
+    const boardsFor = pax => pax <= 8 ? 1 : 2;
+    const rectLength = pax => BOARD_L * boardsFor(pax);
+    function realSize(type, pax, boards = boardsFor(pax)) {
+        const [w, h] = type === "round" ? [ROUND_D, ROUND_D] : type === "square" ? [SQUARE_L, SQUARE_L] : [BOARD_L * boards, BOARD_W];
         return { customWidth: Math.round(w * PX_M), customHeight: Math.round(h * PX_M), real: true };
     }
+
+    const DEFAULT_SIZE = { rect: [120, 60], square: [70, 70], round: [80, 80] };
+    function sizeOf(t) {
+        const [w, h] = DEFAULT_SIZE[t.type] || DEFAULT_SIZE.round;
+        return { w: t.customWidth || w, h: t.customHeight || h };
+    }
+
+    // Pone la mesa a su medida real sin mover su centro ni cambiar su orientación
+    function applyRealSize(t) {
+        const old = sizeOf(t);
+        const size = realSize(t.type, tablePeople(t) || t.seats, t.tableros);
+        if (t.type === "rect" && old.h > old.w) [size.customWidth, size.customHeight] = [size.customHeight, size.customWidth];
+        if (t.real && old.w === size.customWidth && old.h === size.customHeight) return;
+        t.x = Math.max(0, Math.round(t.x + (old.w - size.customWidth) / 2));
+        t.y = Math.max(0, Math.round(t.y + (old.h - size.customHeight) / 2));
+        Object.assign(t, size);
+    }
+
+    // Con el salón dibujado a escala, las mesas también (corrige los planos guardados con medidas antiguas)
+    function fitToRealSizes() {
+        if (currentSalon()) mapTables.filter(t => !isDecor(t)).forEach(applyRealSize);
+    }
+
+    const peopleOf = p => (parseInt(p?.adultos) || 0) + (parseInt(p?.ninos) || 0);
+    const participantOf = t => t.assignment ? currentParticipants.find(x => x.id === t.assignment) : null;
+    const siblings = t => t.assignment ? mapTables.filter(m => m.assignment === t.assignment) : [t];
+    const isGroupTable = t => String(t.label).includes(".") || siblings(t).length > 1;
+    // t.pax: personas de esta mesa cuando un grupo ocupa varias
+    function tablePeople(t) {
+        const p = participantOf(t);
+        return p ? (t.pax || (isGroupTable(t) ? t.seats : peopleOf(p))) : 0;
+    }
+    const angleOf = t => Number.isFinite(t.angulo) ? t.angulo : (t.giro ? 45 : 0);
+    const totalTronas = () => mapTables.reduce((n, t) => n + (t.tronas || 0), 0);
+    const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
     const isDecor = t => t.type === "zona" || t.type === "salon";
     const currentSalon = () => mapTables.find(t => t.type === "salon" && SALONES[t.salon]);
@@ -296,7 +338,7 @@
         const title = document.getElementById("evtTitle").textContent;
         const s = currentSalon();
         const layer = getLayer().cloneNode(true);   // antes de escribir: puede ser esta misma ventana
-        const subtitle = [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`].filter(Boolean).join(" · ");
+        const subtitle = [currentEvent?.fecha?.split("-").reverse().join("/"), s && `Salón ${SALONES[s.salon].nombre}`, totalTronas() && `Tronas: ${totalTronas()}`].filter(Boolean).join(" · ");
         win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title></title>
             <style>${css}</style>
             <style>
@@ -315,9 +357,11 @@
         copy.style.left = "0";
         copy.style.top = "0";
         copy.classList.remove("con-entorno");
+        copy.querySelector("#mapHandle")?.remove();
+        copy.querySelectorAll(".selected").forEach(x => x.classList.remove("selected"));
         if (forClients) {
             copy.classList.add("para-clientes");
-            copy.querySelectorAll(".mt-name, .mt-tag, .mt-pax").forEach(x => x.remove());
+            copy.querySelectorAll(".mt-name, .mt-tag, .mt-pax, .mt-tronas").forEach(x => x.remove());
             copy.querySelectorAll("[title]").forEach(x => x.removeAttribute("title"));
             win.document.body.style.textAlign = "center";
             win.document.querySelector("h1").style.cssText = "font-size:28px; font-weight:700;";
@@ -335,6 +379,7 @@
         }
         renderMap();
         renderSidebar();
+        renderDetail();
     }
 
     // --- Sidebar Logic ---
@@ -395,6 +440,9 @@
     function renderMap() {
         getLayer().innerHTML = "";
         mapTables.forEach(t => renderTableElement(t));
+        placeHandle();
+        const info = document.getElementById("planTronas");
+        if (info) info.textContent = totalTronas() ? `👶 Tronas: ${totalTronas()}` : "";
     }
 
     function addTable(type) {
@@ -404,13 +452,18 @@
             type,
             x: 50,
             y: 50,
-            label: (mapTables.filter(m => !isDecor(m)).length + 1).toString(),
+            label: nextNumber(),
             seats: type === 'rect' ? 12 : (type === 'round' ? 10 : 4),
             assignment: null
         };
         if (currentSalon()) Object.assign(t, realSize(type, t.seats));
         mapTables.push(t);
-        renderTableElement(t);
+        selectTable(id);
+    }
+
+    // Primer número libre después del último usado
+    function nextNumber() {
+        return String(mapTables.filter(m => !isDecor(m)).reduce((n, m) => Math.max(n, parseInt(m.label) || 0), 0) + 1);
     }
 
     function renderTableElement(t) {
@@ -426,18 +479,15 @@
         el.id = t.id;
         el.className = `map-table ${t.type}`;
 
-        const p = t.assignment ? currentParticipants.find(x => x.id === t.assignment) : null;
-        const currentPax = p ? ((p.adultos || 0) + (p.ninos || 0)) : 0;
-
-        // t.pax: personas de esta mesa cuando un grupo ocupa varias
-        const isSplit = t.label.includes(".");
-        const tablePax = p ? (t.pax || (isSplit ? t.seats : currentPax)) : 0;
+        const p = participantOf(t);
+        const isSplit = isGroupTable(t);
+        const tablePax = tablePeople(t);
         const isOver = tablePax > t.seats;
 
-        const DEFAULT_SIZE = { rect: [120, 60], square: [70, 70], round: [80, 80] };
-        const [defW, defH] = DEFAULT_SIZE[t.type] || DEFAULT_SIZE.round;
-        el.style.width = (t.customWidth || defW) + "px";
-        el.style.height = (t.customHeight || defH) + "px";
+        const { w, h } = sizeOf(t);
+        const angle = angleOf(t);
+        el.style.width = w + "px";
+        el.style.height = h + "px";
         el.style.left = t.x + "px";
         el.style.top = t.y + "px";
         el.dataset.id = t.id;
@@ -461,40 +511,54 @@
         if (isOver) el.classList.add("is-over");
         if (p && isSplit) el.classList.add("group-" + ((parseInt(t.label) || 0) % 2));
 
+        // Mesas a escala con lados: número y personas dentro, nombre debajo (y siempre derecho, aunque se gire)
+        const outside = t.real && t.type !== "round";
+        const tronas = t.tronas ? `<div class="mt-tronas" title="Tronas">👶${t.tronas}</div>` : "";
         if (p) {
             const ninos = parseInt(p.ninos) || 0;
             const paxText = isOver
                 ? `${tablePax} en ${t.seats} plazas`
                 : `${tablePax} pax${ninos && !isSplit ? ` · ${ninos} niñ.` : ""}`;
             el.innerHTML = `
-                <div class="mt-num">${t.label}</div>
-                <div class="mt-name">${p.titular}</div>
-                <div class="mt-pax">${paxText}</div>
+                <div class="mt-num">${esc(t.label)}</div>
+                <div class="mt-name">${esc(p.titular)}</div>
+                <div class="mt-pax">${paxText}</div>${tronas}
             `;
-            if (t.real && t.type === "square") {
-                // Mesa pequeña a escala: número y personas dentro, nombre debajo
+            if (outside) {
                 el.innerHTML = `
-                    <div class="mt-num">${t.label}</div>
-                    <div class="mt-pax">${isOver ? `${tablePax}/${t.seats}` : `${tablePax} pax`}</div>
-                    <div class="mt-tag">${p.titular}</div>
+                    <div class="mt-num">${esc(t.label)}</div>
+                    <div class="mt-pax">${isOver ? `${tablePax}/${t.seats}` : `${tablePax} pax`}</div>${tronas}
+                    <div class="mt-tag">${esc(p.titular)}</div>
                 `;
             }
             el.title = `Mesa ${t.label} · ${p.titular} (${p.adultos || 0} adultos, ${ninos} niños)`;
         } else {
             el.innerHTML = `
-                <div class="mt-num">${t.label}</div>
-                <div class="mt-pax">${t.seats} pax</div>
+                <div class="mt-num">${esc(t.label)}</div>
+                <div class="mt-pax">${t.seats} pax</div>${tronas}
             `;
         }
 
-        if (t.real && t.type === "square") {
+        if (outside) {
             el.classList.add("is-real");
-            if (t.giro) el.classList.add("is-giro");
-            if (t.arriba) el.classList.add("is-tag-arriba");
             const shape = document.createElement("div");
             shape.className = "mt-shape";
+            shape.style.transform = `rotate(${angle}deg)`;
             el.prepend(shape);
+            const tag = el.querySelector(".mt-tag");
+            if (tag) {
+                // El nombre va pegado al borde de la mesa tal como queda girada
+                const rad = angle * Math.PI / 180, sin = Math.abs(Math.sin(rad)), cos = Math.abs(Math.cos(rad));
+                const edge = Math.round((h + w * sin + h * cos) / 2) + 2;
+                tag.style[t.arriba ? "bottom" : "top"] = edge + "px";
+                tag.style[t.arriba ? "top" : "bottom"] = "auto";
+                if (t.type === "rect") tag.style.width = Math.round(Math.min(160, Math.max(84, w * cos + h * sin))) + "px";
+            }
+        } else if (angle && t.type !== "round") {
+            // Media vuelta más deja la mesa igual: así el texto nunca queda boca abajo
+            el.style.rotate = (angle % 180 > 90 ? angle % 180 - 180 : angle % 180) + "deg";
         }
+        if (t.id === selectedId) el.classList.add("selected");
 
         // Handlers
         el.addEventListener("dragover", (e) => { e.preventDefault(); el.style.transform = "scale(1.05)"; });
@@ -508,76 +572,259 @@
                 if (droppedP && droppedP.id) assignParticipant(t.id, droppedP.id);
             } catch (err) { }
         });
-        el.addEventListener("dblclick", (e) => {
-            e.stopPropagation();
-            const action = prompt(`Mesa ${t.label}\n\n1. Editar Nombre\n2. Editar Capacidad\n3. Desasignar`, "1");
-            if (action === "1") {
-                const newName = prompt("Nuevo nombre:", t.label);
-                if (newName) { t.label = newName; refreshAll(); }
-            } else if (action === "2") {
-                const newSeats = prompt("Capacidad:", t.seats);
-                const n = parseInt(newSeats);
-                if (!isNaN(n) && n > 0) { t.seats = n; refreshAll(); }
-            } else if (action === "3") {
-                // Remove logic
-                if (t.assignment) {
-                    if (confirm("¿Desasignar?")) { t.assignment = null; refreshAll(); }
-                } else {
-                    if (confirm("¿Borrar mesa?")) { mapTables = mapTables.filter(x => x.id !== t.id); refreshAll(); }
-                }
-            }
-        });
-
         canvas.appendChild(el);
     }
 
     function assignParticipant(tableId, pId) {
         // If manual drop, assume single table assignment for now
         // Clear previous single table assignment
-        const existing = mapTables.find(mt => mt.assignment === pId && !mt.label.includes("."));
+        const existing = mapTables.find(mt => mt.assignment === pId && !isGroupTable(mt));
         if (existing) existing.assignment = null;
 
         const table = mapTables.find(t => t.id === tableId);
         if (table) {
             table.assignment = pId;
+            delete table.pax;
+            if (currentSalon()) applyRealSize(table);
             refreshAll();
         }
     }
 
-    function mapDragStart(e) {
-        const target = e.target.closest(".map-table");
-        if (target) {
-            isDraggingTable = true;
-            dragTarget = target;
-            const rect = dragTarget.getBoundingClientRect();
-            dragOffset.x = e.clientX - rect.left;
-            dragOffset.y = e.clientY - rect.top;
-            dragTarget.classList.add("selected");
-            e.preventDefault();
+    // --- Selección y ficha de la mesa ---
+    const selected = () => mapTables.find(t => t.id === selectedId && !isDecor(t)) || null;
+
+    function selectTable(id) {
+        if (selectedId !== id) moveGroup = false;
+        selectedId = id;
+        renderMap();
+        renderDetail();
+    }
+
+    function setAngle(t, degrees) {
+        t.angulo = ((Math.round(degrees) % 360) + 360) % 360;
+        delete t.giro;
+    }
+
+    // Tirador redondo para girar la mesa seleccionada con el ratón o el dedo
+    function placeHandle() {
+        document.getElementById("mapHandle")?.remove();
+        const t = selected();
+        if (!t || t.type === "round") return;
+        const { w, h } = sizeOf(t), rad = angleOf(t) * Math.PI / 180, far = h / 2 + 20;
+        const handle = document.createElement("div");
+        handle.id = "mapHandle";
+        handle.className = "map-handle";
+        handle.title = "Arrastra para girar la mesa";
+        handle.textContent = "↻";
+        handle.style.left = t.x + w / 2 + Math.sin(rad) * far + "px";
+        handle.style.top = t.y + h / 2 - Math.cos(rad) * far + "px";
+        getLayer().appendChild(handle);
+    }
+
+    // Oculta números de tarjeta escritos en las observaciones
+    const hideCards = text => String(text || "").replace(/(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/g, n => `tarjeta •••• ${n.replace(/\D/g, "").slice(-4)}`);
+
+    function renderDetail() {
+        const box = document.getElementById("tableDetail");
+        if (!box) return;
+        const t = selected();
+        box.style.display = t ? "block" : "none";
+        document.getElementById("unassignedPanel").style.display = t ? "none" : "flex";
+        if (!t) return;
+
+        const p = participantOf(t);
+        const group = siblings(t);
+        const kind = t.type === "rect" ? `rect${t.tableros || boardsFor(tablePeople(t) || t.seats)}` : t.type;
+        const kinds = currentSalon()
+            ? [["round", "Redonda 1,80 m"], ["square", "Cuadrada 1 × 1 m"], ["rect1", "1 tablero 1,97 × 0,91 m"], ["rect2", "2 tableros 3,94 × 0,91 m"]]
+            : [["round", "Redonda"], ["square", "Cuadrada"], ["rect", "Rectangular"]];
+        const kindNow = currentSalon() ? kind : t.type;
+        const placed = new Set(mapTables.map(m => m.assignment).filter(Boolean));
+        const waiting = currentParticipants.filter(x => !placed.has(x.id));
+        const phone = String(p?.telefono || "").trim();
+
+        const who = p ? `
+            <div class="td-name">${esc(p.titular || "Sin nombre")}</div>
+            <div>${parseInt(p.adultos) || 0} adultos · ${parseInt(p.ninos) || 0} niños${group.length > 1 ? ` · ${group.length} mesas` : ""}</div>
+            ${p.referencia || p.paygoldRef ? `<div>Ref: ${esc(p.referencia || p.paygoldRef)}</div>` : ""}
+            ${phone ? `<div>Tel.: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
+            ${p.email ? `<div style="overflow-wrap:anywhere;">${esc(p.email)}</div>` : ""}
+            ${p.observaciones ? `<div class="td-note">${esc(hideCards(p.observaciones))}</div>` : ""}
+            ${group.length > 1 ? `
+                <div class="td-chips">${group.map(m => `<button data-go="${esc(m.id)}" class="${m.id === t.id ? "is-on" : ""}">${esc(m.label)}</button>`).join("")}</div>
+                <label style="display:block; margin-top:8px;"><input type="checkbox" id="tdGroup" ${moveGroup ? "checked" : ""}> Mover juntas las mesas del grupo</label>` : ""}`
+            : `<div class="td-name">Mesa libre</div>
+            ${waiting.length ? `<select id="tdSeat" style="width:100%; margin-top:6px;"><option value="">Sentar aquí a...</option>${waiting.map(x => `<option value="${esc(x.id)}">${esc(x.titular)} (${peopleOf(x)})</option>`).join("")}</select>` : ""}`;
+
+        box.innerHTML = `
+            <div class="td-head"><label for="tdLabel">Mesa</label><input id="tdLabel" value="${esc(t.label)}" maxlength="8" title="Número de mesa">
+                <button class="td-close" data-do="close" title="Cerrar la ficha">✕</button></div>
+            <div class="td-box">${who}</div>
+            <div class="td-box" style="padding-top:2px;">
+                <div class="td-row"><span>👶 Tronas</span><span><button data-do="less" title="Quitar una trona">−</button><input id="tdTronas" type="number" min="0" max="20" value="${t.tronas || 0}"><button data-do="more" title="Poner una trona">+</button></span></div>
+                <div class="td-row"><span>Plazas</span><span><input id="tdSeats" type="number" min="1" value="${t.seats}"></span></div>
+                ${p && isGroupTable(t) ? `<div class="td-row"><span>Personas en esta mesa</span><span><input id="tdPax" type="number" min="1" value="${tablePeople(t)}"></span></div>` : ""}
+                <div class="td-row"><span>Tipo</span></div>
+                <select id="tdKind" style="width:100%; margin-top:4px;">${kinds.map(([v, n]) => `<option value="${v}" ${v === kindNow ? "selected" : ""}>${n}</option>`).join("")}</select>
+                ${t.type === "round" ? "" : `
+                <div class="td-row"><span>Giro (grados)</span><span><input id="tdAngle" type="number" step="5" value="${angleOf(t)}"></span></div>
+                <div class="td-chips"><button data-turn="-15">↺ 15°</button><button data-turn="15">↻ 15°</button><button data-turn="45">45°</button><button data-turn="90">90°</button></div>`}
+            </div>
+            <div class="td-box td-chips">
+                ${p ? `<button data-do="free">Dejar libre</button>` : ""}
+                <button data-do="delete" class="td-danger">Borrar mesa</button>
+            </div>
+            <div class="td-help">Arrastra la mesa para moverla y el círculo azul para girarla. Con las flechas del teclado se mueve poco a poco (con Mayús, más fino); R la gira 15°. Pulsa Guardar al terminar.</div>`;
+
+        const on = (id, fn) => document.getElementById(id)?.addEventListener("change", e => fn(e.target));
+        const number = (id, min, fn) => on(id, input => {
+            const n = parseInt(input.value);
+            if (Number.isFinite(n) && n >= min) { fn(n); renderMap(); }
+            renderDetailValue(input, t);
+        });
+        on("tdLabel", input => { renameTable(t, input.value.trim()); input.value = t.label; renderMap();
+            box.querySelectorAll("[data-go]").forEach(b => { b.textContent = mapTables.find(m => m.id === b.dataset.go)?.label ?? ""; });
+        });
+        number("tdTronas", 0, n => setTronas(t, n));
+        number("tdSeats", 1, n => { t.seats = n; if (currentSalon()) applyRealSize(t); });
+        number("tdPax", 1, n => { t.pax = n; if (currentSalon()) applyRealSize(t); });
+        number("tdAngle", -360, n => setAngle(t, n));
+        on("tdKind", input => { changeKind(t, input.value); refreshAll(); });
+        on("tdSeat", input => { if (input.value) assignParticipant(t.id, input.value); });
+        on("tdGroup", input => { moveGroup = input.checked; });
+        box.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { const keep = moveGroup; selectTable(b.dataset.go); moveGroup = keep; renderDetail(); }));
+        box.querySelectorAll("[data-turn]").forEach(b => b.addEventListener("click", () => { setAngle(t, angleOf(t) + Number(b.dataset.turn)); renderMap(); renderDetail(); }));
+        box.querySelectorAll("[data-do]").forEach(b => b.addEventListener("click", () => detailAction(b.dataset.do, t)));
+    }
+
+    // Tras escribir en un campo, deja a la vista el valor que ha quedado
+    function renderDetailValue(input, t) {
+        input.value = { tdTronas: t.tronas || 0, tdSeats: t.seats, tdPax: tablePeople(t), tdAngle: angleOf(t) }[input.id];
+        const kind = document.getElementById("tdKind");
+        if (kind && t.type === "rect" && currentSalon()) kind.value = `rect${t.tableros || boardsFor(tablePeople(t) || t.seats)}`;
+    }
+
+    function detailAction(action, t) {
+        if (action === "close") selectTable(null);
+        if (action === "more" || action === "less") { setTronas(t, (t.tronas || 0) + (action === "more" ? 1 : -1)); renderMap(); renderDetail(); }
+        if (action === "free" && confirm(`¿Dejar libre la mesa ${t.label}?`)) { t.assignment = null; delete t.pax; refreshAll(); }
+        if (action === "delete") deleteTable(t);
+    }
+
+    function deleteTable(t) {
+        if (!confirm(`¿Borrar la mesa ${t.label} del plano?`)) return;
+        mapTables = mapTables.filter(x => x.id !== t.id);
+        selectedId = null;
+        refreshAll();
+    }
+
+    function setTronas(t, n) {
+        n = Math.min(20, Math.max(0, n));
+        if (n) t.tronas = n; else delete t.tronas;
+    }
+
+    // Dos mesas no pueden tener el mismo número: si ya existe, ofrece intercambiarlos
+    function renameTable(t, label) {
+        if (!label || label === t.label) return;
+        const other = mapTables.find(m => m !== t && !isDecor(m) && String(m.label) === label);
+        if (other) {
+            if (!confirm(`Ya hay una mesa ${label}. ¿Intercambiar los números? La otra pasará a ser la ${t.label}.`)) return;
+            other.label = t.label;
         }
+        t.label = label;
+    }
+
+    function changeKind(t, kind) {
+        const type = kind.replace(/\d$/, ""), old = sizeOf(t), before = t.type;
+        t.type = type;
+        if (type === "rect" && /\d$/.test(kind)) t.tableros = Number(kind.slice(-1)); else delete t.tableros;
+        if (before !== type) {
+            t.seats = Math.max({ round: 10, square: 4, rect: t.tableros === 1 ? 8 : 12 }[type], tablePeople(t));
+        }
+        if (currentSalon()) { applyRealSize(t); return; }
+        const [w, h] = DEFAULT_SIZE[type];
+        if (before !== type) Object.assign(t, { x: Math.max(0, Math.round(t.x + (old.w - w) / 2)), y: Math.max(0, Math.round(t.y + (old.h - h) / 2)), customWidth: w, customHeight: h });
+    }
+
+    // --- Mover y girar ---
+    const movingWith = t => moveGroup && t.id === selectedId ? siblings(t) : [t];
+
+    function moveTables(list, dx, dy) {
+        // Ninguna se sale por arriba ni por la izquierda, y el grupo conserva su forma
+        dx = Math.max(dx, -Math.min(...list.map(i => i.x)));
+        dy = Math.max(dy, -Math.min(...list.map(i => i.y)));
+        list.forEach(i => {
+            i.t.x = i.x + dx;
+            i.t.y = i.y + dy;
+            const el = document.getElementById(i.t.id);
+            if (el) { el.style.left = i.t.x + "px"; el.style.top = i.t.y + "px"; }
+        });
+        placeHandle();
+    }
+
+    function mapDragStart(e) {
+        if (e.button) return;
+        const canvas = document.getElementById("mapCanvas");
+        const handle = e.target.closest(".map-handle");
+        const id = e.target.closest(".map-table")?.dataset.id;
+        if (!handle && !id) {
+            const box = canvas.getBoundingClientRect();
+            const onScrollbar = e.clientX > box.left + canvas.clientWidth || e.clientY > box.top + canvas.clientHeight;
+            if (selectedId && !onScrollbar) { document.activeElement?.blur(); selectTable(null); }
+            return;
+        }
+        e.preventDefault();
+        document.activeElement?.blur();   // aplica lo que se estuviera escribiendo en la ficha
+        const t = handle ? selected() : mapTables.find(m => m.id === id);
+        if (!t) return;
+        drag = handle ? { mode: "rotate", t } : {
+            mode: "move", t, startX: e.clientX, startY: e.clientY, moved: false,
+            list: movingWith(t).map(m => ({ t: m, x: m.x, y: m.y }))
+        };
     }
 
     function mapDragMove(e) {
-        if (!isDraggingTable || !dragTarget) return;
-        const layerRect = getLayer().getBoundingClientRect();
-        // Cuenta el desplazamiento y el zoom del lienzo y ajusta a una rejilla de 10 px para alinear
-        let x = (e.clientX - layerRect.left - dragOffset.x) / zoom;
-        let y = (e.clientY - layerRect.top - dragOffset.y) / zoom;
-        const grid = currentSalon() ? 5 : 10; // con salón, 10 cm
-        x = Math.max(0, Math.round(x / grid) * grid);
-        y = Math.max(0, Math.round(y / grid) * grid);
-        dragTarget.style.left = x + "px";
-        dragTarget.style.top = y + "px";
-        const t = mapTables.find(m => m.id === dragTarget.dataset.id);
-        if (t) { t.x = x; t.y = y; }
+        if (!drag) return;
+        const t = drag.t;
+        if (drag.mode === "rotate") {
+            const layer = getLayer().getBoundingClientRect(), { w, h } = sizeOf(t);
+            const dx = e.clientX - layer.left - (t.x + w / 2) * zoom, dy = e.clientY - layer.top - (t.y + h / 2) * zoom;
+            const step = e.shiftKey ? 1 : 5;
+            setAngle(t, Math.round(Math.atan2(dx, -dy) * 180 / Math.PI / step) * step);
+            document.getElementById(t.id)?.remove();
+            renderTableElement(t);
+            placeHandle();
+            const input = document.getElementById("tdAngle");
+            if (input) input.value = angleOf(t);
+            return;
+        }
+        const px = e.clientX - drag.startX, py = e.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(px, py) < 4) return;   // un toque sin mover solo abre la ficha
+        drag.moved = true;
+        // Ajusta a la rejilla para alinear: con salón, 10 cm
+        const grid = currentSalon() ? 5 : 10, from = drag.list.find(i => i.t === t);
+        const snap = v => Math.max(0, Math.round(v / grid) * grid);
+        moveTables(drag.list, snap(from.x + px / zoom) - from.x, snap(from.y + py / zoom) - from.y);
     }
 
-    function mapDragEnd(e) {
-        if (isDraggingTable && dragTarget) {
-            dragTarget.classList.remove("selected");
-            isDraggingTable = false;
-            dragTarget = null;
-        }
+    function mapDragEnd() {
+        if (!drag) return;
+        const { mode, t } = drag;
+        drag = null;
+        if (mode === "move" && !isDecor(t)) selectTable(t.id);
+    }
+
+    function mapKeyDown(e) {
+        const t = selected();
+        if (!t || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+        const step = e.shiftKey ? 1 : 5;
+        const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+        if (move) moveTables(movingWith(t).map(m => ({ t: m, x: m.x, y: m.y })), ...move);
+        else if (e.key === "Escape") selectTable(null);
+        else if (e.key === "Delete") deleteTable(t);
+        else if (e.key.toLowerCase() === "r" && t.type !== "round") { setAngle(t, angleOf(t) + 15); renderMap(); renderDetail(); }
+        else return;
+        e.preventDefault();
     }
 
     // ["1.1".."1.5"] -> "1.1 a 1.5"; si no son correlativas, separadas por comas
@@ -659,6 +906,7 @@
         const keepSalon = plan.salon || currentSalon()?.salon;
         mapTables = [...zones, ...tables];
         setSalon(keepSalon);
+        fitToRealSizes();
         refreshAll();
         applyZoom(false);
         const msg = ["Plano cargado. Mueve las mesas que quieras y pulsa Guardar."];
@@ -798,7 +1046,8 @@
     // redondas. Medidas en metros. Devuelve null si no caben, y entonces se usa el reparto normal.
     function buildLanes(paxList, salon) {
         const c = salon.calles, stamp = Date.now();
-        const GAP = 0.8, ROUND = 1.8, ROUND_STEP = 2.35, SQUARE = 0.8, HALF_DIAG = 0.57;
+        const GAP = 0.8, ROUND = ROUND_D, ROUND_STEP = 2.35, SQUARE = SQUARE_L, HALF_DIAG = SQUARE_L * Math.SQRT1_2;
+        const SMALL = 0.4 + HALF_DIAG * 2;   // la cuadrada en rombo con su nombre
         const people = p => (parseInt(p.adultos) || 0) + (parseInt(p.ninos) || 0);
         const px = m => Math.round(m * PX_M);
         const make = (p, type, cx, cy, w, h, more) => ({
@@ -848,7 +1097,7 @@
         const freest = (length, list) => list.reduce((a, b) => start(b, length) > start(a, length) + 0.01 ? b : a);
         const putRect = (p, lane) => {
             const length = rectLength(people(p)), y = start(lane, length);
-            groups.push({ order: lane.i * 100 - y, tables: [make(p, "rect", lane.x, y - length / 2, 1.6, length, { seats: people(p) })] });
+            groups.push({ order: lane.i * 100 - y, tables: [make(p, "rect", lane.x, y - length / 2, BOARD_W, length, { seats: people(p) })] });
             lane.free = y - length - GAP;
         };
         medium.slice(0, lanes.length).forEach((p, i) => putRect(p, lanes[i]));
@@ -856,7 +1105,7 @@
         large.forEach(p => putRect(p, freest(rectLength(people(p)), open.length ? open : lanes)));
         medium.slice(lanes.length).forEach(p => putRect(p, freest(rectLength(people(p)), lanes)));
         small.forEach(p => {
-            const lane = freest(1.6, lanes), y = start(lane, 1.6);
+            const lane = freest(SMALL, lanes), y = start(lane, SMALL);
             const cy = y - 0.4 - HALF_DIAG;   // el nombre va debajo de la mesa
             groups.push({ order: lane.i * 100 - y, tables: [make(p, "square", lane.x, cy, SQUARE, SQUARE, { seats: 4, giro: true })] });
             lane.free = cy - HALF_DIAG - 0.25;

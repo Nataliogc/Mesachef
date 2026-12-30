@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.13.2`
-- **Última Actualización:** 29/12/2026
+- **Versión:** `v10.14.0`
+- **Última Actualización:** 30/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.14.0] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas, manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Plano de mesas: al pulsar una mesa se abre su ficha (cliente, teléfono, observaciones, plazas) para cambiar el número, poner tronas, girarla, cambiar el tipo o dejarla libre. Se puede girar, mover con las flechas y mover juntas las mesas de un grupo. Mesas con las medidas reales: redonda 1,80 m, cuadrada 1 x 1 m, tablero 1,97 x 0,91 m (dos juntos a partir de 9 personas)
 
 ### [v10.13.2] - 29/12/2026
 - **Módulos:** grandes eventos (plano de mesas)
