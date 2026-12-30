@@ -22,6 +22,11 @@
         return IMPORTANT.test(plain);
     }
 
+    // De unas observaciones, solo la parte que habla de la alergia, para proponerla como aviso
+    function importantPart(text) {
+        return String(text || '').split(/[\n,;/]+|\.\s+/).map(s => s.trim()).filter(isImportant).join(' · ').slice(0, 200);
+    }
+
     // Añade mesa y tronas a cada participante. Sin plano hecho, deja la mesa que tuviera.
     function applyLayout(participants, layout) {
         const placed = (Array.isArray(layout) ? layout : []).filter(t => t && t.assignment);
@@ -63,7 +68,7 @@
         return `${name({ weekday: 'long' })}, ${date.getDate()} de ${name({ month: 'long' })} de ${date.getFullYear()}`;
     }
 
-    const api = { applyLayout, isImportant, layoutKey, addCopy, hasClients, longDate, formatMesas, byNumber };
+    const api = { applyLayout, isImportant, importantPart, layoutKey, addCopy, hasClients, longDate, formatMesas, byNumber };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.GESeating = api;
 })(typeof window !== 'undefined' ? window : globalThis);

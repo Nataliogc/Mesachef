@@ -13,13 +13,31 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.16.0`
+- **Versión:** `v10.17.2`
 - **Última Actualización:** 30/12/2026
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.17.2] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Plano de mesas: en las mesas cuadradas, los adultos y niños van en el centro del rombo y ya no pisan los bordes
+
+### [v10.17.1] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas, listados, manual)
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Avisos importantes: en la mesa, en los listados y en el plano impreso solo sale en rojo el aviso escrito en la mesa, no las observaciones enteras. Si las observaciones hablan de una alergia, se propone el aviso con un botón y se recuerda qué mesas faltan
+
+### [v10.17.0] - 30/12/2026
+- **Módulos:** grandes eventos (plano de mesas, manual)
+- **Tipo de cambio:** MINOR
+- **Descripción:**
+  - Plano de mesas: avisa, con el nombre, si otra persona tiene abierto el mismo plano (al abrirlo y en directo), si está abierto en otra pestaña y si alguien guarda cambios mientras lo tienes en pantalla
 
 ### [v10.16.0] - 30/12/2026
 - **Módulos:** grandes eventos (plano de mesas, manual)

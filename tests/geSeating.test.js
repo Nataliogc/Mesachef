@@ -53,3 +53,10 @@ test('fecha larga en español', () => {
     assert.strictEqual(longDate('2026-12-31'), 'Jueves, 31 de Diciembre de 2026');
     assert.strictEqual(longDate(''), '');
 });
+
+test('propone como aviso solo la parte de la alergia', () => {
+    const { importantPart } = require('../js/ge-seating.js');
+    assert.strictEqual(importantPart('Sitio para niño de 2 años no cena, 1 ADULTO: ALERGIA MARISCO\nHacen transferencia'), '1 ADULTO: ALERGIA MARISCO');
+    assert.strictEqual(importantPart('1 PAX INTOLERANTE LACTOSA\nFra 270138'), '1 PAX INTOLERANTE LACTOSA');
+    assert.strictEqual(importantPart('VENDRA A PAGAR'), '');
+});

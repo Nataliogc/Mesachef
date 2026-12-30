@@ -184,7 +184,6 @@
 .mt-aviso { display: inline-block; margin-left: 3px; width: 17px; height: 17px; box-sizing: border-box; border-radius: 50%; background: #dc2626; color: #fff; border: 1.5px solid #fff; font-size: 11px; font-weight: 700; line-height: 13px; text-align: center; vertical-align: middle; }
 .map-table.is-real .mt-aviso { position: absolute; z-index: 2; left: -14px; top: calc(50% - 9px); margin: 0; }
 .table-detail textarea { width: 100%; box-sizing: border-box; margin-top: 4px; border: 1px solid #fca5a5; border-radius: 6px; padding: 5px 7px; font: inherit; font-size: 13px; resize: vertical; }
-.table-detail .td-note.is-alert { background: #fef2f2; border-color: #dc2626; color: #991b1b; font-weight: 700; }
 
 /* Ficha de la mesa */
 .table-detail {
@@ -226,3 +225,16 @@
 .copies-dialog h3 { margin: 0; font-size: 17px; color: #0f172a; }
 .copies-dialog .copy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #e2e8f0; }
 .copies-dialog button { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Aviso de que el plano está abierto en otro sitio */
+.presence-bar { flex: none; margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 13.5px; font-weight: 700; line-height: 1.5; }
+.presence-bar.is-saved { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+.presence-bar button { margin-left: 10px; border: 1px solid #dc2626; background: #dc2626; color: #fff; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+/* En la cuadrada, adultos y niños van en el centro (lo más ancho del rombo) y el total debajo */
+.map-table.square.is-real .mt-ninos { order: 1; font-size: 9.5px; letter-spacing: -.02em; color: #9a3412; }
+.map-table.square.is-real .mt-ninos ~ .mt-tag { order: 3; }
+.map-table.square.is-real .mt-pax { order: 2; }
+.map-table.rect.is-real .mt-ninos { font-size: 8.5px; margin-top: 2px; letter-spacing: -.03em; color: #9a3412; }
+/* En la rectangular hay sitio: la trona va encima del número, sin taparlo, y el aviso no pisa el texto */
+.map-table.rect.is-real .mt-tronas { position: relative; top: 0; left: 0; transform: none; order: -1; margin-bottom: 2px; }
+.map-table.rect.is-real .mt-aviso { left: -18px; }

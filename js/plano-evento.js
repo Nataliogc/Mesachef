@@ -13,6 +13,7 @@
     let salonConfigData = null; // Store fetched config
 
     // Mesa seleccionada (se ve su ficha a la izquierda) y arrastre en curso
+    let presence = null;    // aviso de otras personas con el plano abierto
     let selectedId = null;
     let serverPlan = null;  // clave del plano que había en la base de datos al abrirlo o guardarlo
     let lastState = null;   // último estado visto en pantalla y los anteriores, para Deshacer
@@ -50,6 +51,8 @@
                 return;
             }
             printPlan({ forClients: printMode === "clientes", sameWindow: true });
+        } else if (currentEvent) {
+            try { presence = window.PlanoPresencia.start({ db, eventId: currentEventId }); } catch (e) { console.warn("Plano: sin aviso de otras personas", e); }
         }
     });
 
@@ -237,10 +240,10 @@
     const angleOf = t => Number.isFinite(t.angulo) ? t.angulo : (t.giro ? 45 : 0);
     // En las observaciones se pide una trona y no hay ninguna puesta (en un grupo, avisa solo su primera mesa)
     const needsTrona = t => /\btronas?\b/i.test(participantOf(t)?.observaciones || "") && siblings(t)[0] === t && !siblings(t).some(m => m.tronas);
-    // Aviso para sala y cocina: el escrito en la mesa y las alergias que consten en las observaciones
+    // En la mesa y en lo impreso solo sale el aviso escrito a mano. Si las observaciones hablan de una
+    // alergia y nadie ha puesto el aviso, se recuerda en pantalla (en un grupo, una sola vez).
     const hasAllergy = t => window.GESeating.isImportant(participantOf(t)?.observaciones);
-    const needsAttention = t => !!t.aviso || hasAllergy(t);
-    const attentionText = t => [t.aviso, hasAllergy(t) && hideCards(participantOf(t).observaciones)].filter(Boolean).join(" · ");
+    const missingAlert = t => !isDecor(t) && hasAllergy(t) && siblings(t)[0] === t && !siblings(t).some(m => m.aviso);
     const totalTronas = () => mapTables.reduce((n, t) => n + (t.tronas || 0), 0);
     const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -343,6 +346,8 @@
     // forClients: solo números de mesa, sin nombres. sameWindow: abierto desde el menú Imprimir del evento
     function printPlan({ forClients = false, sameWindow = false } = {}) {
         if (!mapTables.length) { alert("No hay nada que imprimir todavía."); return; }
+        const review = forClients ? [] : mapTables.filter(missingAlert).map(t => t.label);
+        if (review.length && !confirm(`❗ Las observaciones de estas mesas hablan de alergias y no tienen aviso puesto:\n\nMesas ${window.GESeating.formatMesas(review)}\n\nEn el plano impreso no saldrá nada. ¿Imprimir igualmente?`)) return;
         const { w, h } = contentSize();
         const landscape = w > h;
         const a3 = confirm("¿En qué papel vas a imprimir?\n\nAceptar = A3 (se leen mejor los nombres)\nCancelar = A4");
@@ -400,7 +405,6 @@
         }).map(t => {
             const own = siblings(t), p = participantOf(t);
             const notes = own.filter(m => m.aviso).map(m => own.length > 1 ? `Mesa ${m.label}: ${m.aviso}` : m.aviso);
-            if (hasAllergy(t)) notes.push(hideCards(p.observaciones));
             return { mesa: window.GESeating.formatMesas(own.map(m => m.label)), name: p?.titular || "", notes, tronas: own.reduce((n, m) => n + (m.tronas || 0), 0) };
         }).filter(r => r.notes.length || r.tronas).sort((a, b) => window.GESeating.byNumber(a.mesa, b.mesa));
         if (!rows.length) return "";
@@ -553,8 +557,9 @@
         const info = document.getElementById("planTronas");
         if (info) {
             const missing = mapTables.filter(needsTrona).map(t => t.label);
-            const alerts = mapTables.filter(t => !isDecor(t) && needsAttention(t)).map(t => t.label);
-            info.textContent = [alerts.length && `⚠️ Avisos en mesas: ${window.GESeating.formatMesas(alerts)}`, totalTronas() && `👶 Tronas: ${totalTronas()}`, missing.length && `👶 Piden trona y no la tienen: ${missing.join(", ")}`].filter(Boolean).join(" · ");
+            const alerts = mapTables.filter(t => t.aviso).map(t => t.label);
+            const review = mapTables.filter(missingAlert).map(t => t.label);
+            info.textContent = [alerts.length && `⚠️ Avisos en mesas: ${window.GESeating.formatMesas(alerts)}`, review.length && `❗ Observaciones con alergia y sin aviso: ${window.GESeating.formatMesas(review)}`, totalTronas() && `👶 Tronas: ${totalTronas()}`, missing.length && `👶 Piden trona y no la tienen: ${missing.join(", ")}`].filter(Boolean).join(" · ");
         }
     }
 
@@ -626,7 +631,7 @@
 
         // Mesas a escala con lados: número y personas dentro, nombre debajo (y siempre derecho, aunque se gire)
         const outside = t.real && t.type !== "round";
-        const alertMark = needsAttention(t) ? `<span class="mt-aviso">⚠</span>` : "";
+        const alertMark = t.aviso ? `<span class="mt-aviso">⚠</span>` : "";
         const tronas = (outside ? alertMark : "") + (!t.tronas ? "" : `<div class="mt-tronas" title="Tronas">👶${t.tronas}</div>`);
         if (p) {
             const ninos = parseInt(p.ninos) || 0;
@@ -657,7 +662,7 @@
             `;
         }
 
-        if (alertMark) el.title = `${el.title || `Mesa ${t.label}`}\n⚠ ${attentionText(t)}`;
+        if (alertMark) el.title = `${el.title || `Mesa ${t.label}`}\n⚠ ${t.aviso}`;
         if (outside) {
             el.classList.add("is-real");
             const shape = document.createElement("div");
@@ -746,6 +751,8 @@
     // Oculta números de tarjeta (y su caducidad o CVV) escritos en las observaciones
     const hideCards = text => String(text || "").replace(/(?<!\d)(\d(?:[ .-]?\d){12,18})(?!\d)(?:[\s,;·-]*(?:cad(?:ucidad)?|exp|cvv|cvc)\.?\s*:?\s*\d{1,4}(?:\s*\/\s*\d{2,4})?)*/gi, (all, n) => `tarjeta •••• ${n.replace(/\D/g, "").slice(-4)}`);
 
+    const suggestion = t => window.GESeating.importantPart(hideCards(participantOf(t)?.observaciones).replace(/\s*tarjeta •+ \d+/g, ""));
+
     function renderDetail() {
         const box = document.getElementById("tableDetail");
         if (!box) return;
@@ -771,7 +778,7 @@
             ${p.referencia || p.paygoldRef ? `<div>Ref: ${esc(p.referencia || p.paygoldRef)}</div>` : ""}
             ${phone ? `<div>Tel.: <a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}">${esc(phone)}</a></div>` : ""}
             ${p.email ? `<div style="overflow-wrap:anywhere;">${esc(p.email)}</div>` : ""}
-            ${p.observaciones ? `<div class="td-note ${hasAllergy(t) ? "is-alert" : ""}">${hasAllergy(t) ? "⚠️ " : ""}${esc(hideCards(p.observaciones))}</div>` : ""}
+            ${p.observaciones ? `<div class="td-note">${esc(hideCards(p.observaciones))}</div>` : ""}
             ${group.length > 1 ? `
                 <div class="td-chips">${group.map(m => `<button data-go="${esc(m.id)}" class="${m.id === t.id ? "is-on" : ""}">${esc(m.label)}</button>`).join("")}</div>
                 <label style="display:block; margin-top:8px;"><input type="checkbox" id="tdGroup" ${moveGroup ? "checked" : ""}> Mover juntas las mesas del grupo</label>` : ""}`
@@ -783,7 +790,8 @@
                 <button class="td-close" data-do="close" title="Cerrar la ficha">✕</button></div>
             <div class="td-box">${who}</div>
             <div class="td-box"><label for="tdAviso">⚠️ Aviso importante para la mesa</label>
-                <textarea id="tdAviso" rows="2" maxlength="200" placeholder="Ej.: 1 alérgico al marisco">${esc(t.aviso || "")}</textarea></div>
+                <textarea id="tdAviso" rows="2" maxlength="200" placeholder="Ej.: 1 alérgico al marisco">${esc(t.aviso || "")}</textarea>
+                ${missingAlert(siblings(t)[0]) ? `<button id="tdSuggest" class="td-danger" style="margin-top:4px; text-align:left;">➕ ${esc(suggestion(t))}</button>` : ""}</div>
             <div class="td-box" style="padding-top:2px;">
                 <div class="td-row"><span>👶 Tronas</span><span><button data-do="less" title="Quitar una trona">−</button><input id="tdTronas" type="number" min="0" max="20" value="${t.tronas || 0}"><button data-do="more" title="Poner una trona">+</button></span></div>
                 <div class="td-row"><span title="Cuántas personas caben como máximo">Plazas (máximo)</span><span><input id="tdSeats" type="number" min="1" value="${t.seats}"></span></div>
@@ -810,7 +818,8 @@
         on("tdLabel", input => { renameTable(t, input.value.trim()); input.value = t.label; renderMap();
             box.querySelectorAll("[data-go]").forEach(b => { b.textContent = mapTables.find(m => m.id === b.dataset.go)?.label ?? ""; });
         });
-        on("tdAviso", input => { const v = input.value.trim(); if (v) t.aviso = v; else delete t.aviso; renderMap(); });
+        on("tdAviso", input => { const v = input.value.trim(); if (v) t.aviso = v; else delete t.aviso; renderMap(); if (t.aviso) document.getElementById("tdSuggest")?.remove(); });
+        document.getElementById("tdSuggest")?.addEventListener("click", () => { t.aviso = suggestion(t); renderMap(); renderDetail(); });
         number("tdTronas", 0, n => setTronas(t, n));
         number("tdSeats", 1, n => { t.seats = n; if (currentSalon()) applyRealSize(t); });
         number("tdPax", 1, n => { setPax(t, n); if (currentSalon()) applyRealSize(t); });
@@ -1025,6 +1034,7 @@
 
             await batch.commit();
             savedPlan = JSON.stringify(cleanLayout);
+            presence?.saved();
 
             alert("Plano guardado correctamente.");
             try {

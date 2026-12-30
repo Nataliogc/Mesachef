@@ -8,7 +8,7 @@
     <link rel="icon" type="image/png" href="Img/mesa-chef-192.png" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/styles.css" />
-    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.16.0" />
+    <link rel="stylesheet" href="css/grandes-eventos-map.css?v=10.17.2" />
 
     <!-- Firebase Scripts -->
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -26,9 +26,12 @@
                 <span id="evtSubtitle" style="color: #64748b; font-size: 14px;"></span>
             </div>
             <div>
+                <button id="presenceName" class="btn-secondary" style="font-size:12px;" title="Tu nombre, para avisar a los demás. Pulsa para cambiarlo"></button>
                 <button id="btnClose" onclick="window.close()" class="btn-secondary">Cerrar</button>
             </div>
         </div>
+
+        <div id="presenceBar" class="presence-bar" style="display:none;"></div>
 
         <div style="display: flex; flex: 1; overflow: hidden; gap: 16px;">
             <!-- SIDEBAR: Unassigned -->
@@ -79,9 +82,10 @@
         </div>
     </div>
 
-    <script src="js/salones-guadiana.js?v=10.16.0"></script>
-    <script src="js/ge-seating.js?v=10.16.0"></script>
-    <script src="js/plano-evento.js?v=10.16.0"></script>
+    <script src="js/salones-guadiana.js?v=10.17.2"></script>
+    <script src="js/ge-seating.js?v=10.17.2"></script>
+    <script src="js/plano-presencia.js?v=10.17.2"></script>
+    <script src="js/plano-evento.js?v=10.17.2"></script>
 </body>
 
 </html>

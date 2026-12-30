@@ -553,12 +553,12 @@
          `;
     }
 
-    // Observaciones de un listado interno: las alergias y los avisos del plano, en rojo
+    // Observaciones de un listado interno; el aviso importante escrito en el plano va antes y en rojo
     function printNotes(p) {
         const notes = safeNotes(p.observaciones);
         const red = text => `<strong style="color:#b91c1c;">⚠️ ${text}</strong>`;
         const aviso = String(p.aviso || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-        return [aviso && red(aviso), notes && (window.GESeating.isImportant(notes) ? red(notes) : notes)].filter(Boolean).join('<br>');
+        return [aviso && red(aviso), notes].filter(Boolean).join('<br>');
     }
 
     function generateParticipantsPdf() {
