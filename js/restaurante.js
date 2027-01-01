@@ -463,6 +463,14 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
     field.value = time;
   }
 
+  // La hora escrita a mano se respeta si es de ese turno
+  function isTimeInTurno(hora, turno) {
+    const h = parseInt(hora, 10);
+    if (isNaN(h)) return false;
+    const isDinner = h >= 18 || h < 6;
+    return (turno || 'almuerzo').toLowerCase() === 'cena' ? isDinner : !isDinner;
+  }
+
   // [NEW] Check if a shift is closed by rule or override
   function getShiftStatus(hotel, space, turno, dateStr) {
     // 1. Check Especial Capacity (OVERRIDE)
@@ -548,7 +556,7 @@ window.renderPaygoldInfoRte = renderPaygoldInfoRte;
     const turnoSelect = document.getElementById("campoTurno");
     if (turnoSelect) {
       turnoSelect.addEventListener("change", (e) => {
-        autoSetTime(e.target.value);
+        if (!isTimeInTurno(document.getElementById("campoHora")?.value, e.target.value)) autoSetTime(e.target.value);
       });
     }
 

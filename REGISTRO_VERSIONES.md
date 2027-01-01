@@ -13,13 +13,19 @@ Este documento mantiene el registro y control de versiones **único y global** p
 
 ## 📌 Versión Actual del Sistema
 
-- **Versión:** `v10.17.2`
-- **Última Actualización:** 30/12/2026
+- **Versión:** `v10.17.3`
+- **Última Actualización:** 01/01/2027
 - **Estado General:** Operativo en Producción (Matrix)
 
 ---
 
 ## 📝 Historial de Versiones
+
+### [v10.17.3] - 01/01/2027
+- **Módulos:** restaurante
+- **Tipo de cambio:** PATCH
+- **Descripción:**
+  - Al elegir el turno, la hora escrita a mano se respeta si es de ese turno (antes volvía a las 13:00 o 20:30)
 
 ### [v10.17.2] - 30/12/2026
 - **Módulos:** grandes eventos (plano de mesas)
